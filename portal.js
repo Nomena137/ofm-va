@@ -1208,9 +1208,9 @@ async function loadMessages() {
         `and(sender_id.eq.${currentUser.id},recipient_id.eq.${selectedFriendId}),and(sender_id.eq.${selectedFriendId},recipient_id.eq.${currentUser.id})`,
       );
     }
-    const { data, error } = await query.order("created_at", { ascending: true }).limit(100);
+    const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
     if (error) throw error;
-    await renderMessages(data ?? []);
+    await renderMessages((data ?? []).reverse());
   } catch (error) {
     setStatus(root.querySelector("#community-status"), `Impossible de charger les messages : ${error.message}`, true);
   } finally {

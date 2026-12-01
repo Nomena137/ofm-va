@@ -29,6 +29,7 @@ Users register or sign in with email, Google, or Discord. Email/password signups
 - Member display names and profile photos are visible in community lists; personal introductions, locations, and portfolio links are private to each member.
 - The administrator can upload or remove the shared site logo from the member admin area.
 - Published offers show complete descriptions, accept up to three social networks or the Chatteur role, and display unique member views.
+- Members can attach photos to public or private messages, edit their own message text, and remove their own messages.
 - The social login providers are Google (Gmail) and Discord.
 - Email signup requires confirmation through a six-digit email code; OAuth users are verified through their provider.
 - Offers, profiles, friendships, and messages are intended to use live Supabase data with row-level access policies.

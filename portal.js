@@ -4,6 +4,7 @@ import { applySiteLogo, loadSiteLogo } from "./site-brand.js";
 const root = document.querySelector("#portal-root");
 const page = document.body.dataset.page;
 const mediaBucket = "ofm-media";
+const chatMediaBucket = "ofm-chat-media";
 const maxImageSize = 5 * 1024 * 1024;
 const imageExtensions = new Map([
   ["image/jpeg", "jpg"],
@@ -115,9 +116,18 @@ const pageMarkup = {
         <p class="chat-privacy" id="chat-privacy">Salon visible par les membres connectés. Mentionnez quelqu’un avec @nom affiché.</p>
         <div class="message-list" id="message-list" aria-live="polite"><p class="muted-copy">Chargement des messages…</p></div>
         <form class="message-form" id="message-form">
-          <label class="sr-only" for="message-body">Votre message</label>
-          <textarea id="message-body" rows="2" maxlength="2000" placeholder="Écrire un message ou mentionner @nom…" required></textarea>
-          <button class="button button-primary" type="submit">Envoyer <span class="button-icon">${iconMarkup("send")}</span></button>
+          <div class="message-compose-main">
+            <label class="sr-only" for="message-body">Votre message</label>
+            <textarea id="message-body" rows="2" maxlength="2000" placeholder="Écrire un message ou mentionner @nom…"></textarea>
+            <div class="message-attachment-preview" id="message-attachment-preview" hidden></div>
+          </div>
+          <div class="message-compose-actions">
+            <input class="sr-only" id="message-image" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+            <label class="button button-subtle chat-attach-button" for="message-image" aria-label="Ajouter une photo">
+              ${iconMarkup("image")}<span>Photo</span>
+            </label>
+            <button class="button button-primary" id="send-message" type="submit">Envoyer <span class="button-icon">${iconMarkup("send")}</span></button>
+          </div>
         </form>
         <p class="page-status" id="community-status" role="status" aria-live="polite" hidden></p>
       </section>
@@ -190,6 +200,10 @@ let chatMode = "public";
 let selectedFriendId = "";
 let refreshTimer = null;
 let messageRequestPending = false;
+let messageSendPending = false;
+let editingMessageId = null;
+let messageImagePreviewUrl = "";
+const messageImageUrls = new Map();
 let notificationRequestPending = false;
 let friendshipRows = [];
 let profileById = new Map();
@@ -1032,6 +1046,7 @@ function populateChatFriends() {
 }
 
 function openPrivateChat(friendId) {
+  if (messageSendPending || editingMessageId) return;
   selectedFriendId = friendId;
   setChatMode("private");
   const select = root.querySelector("#chat-friend");
@@ -1040,6 +1055,7 @@ function openPrivateChat(friendId) {
 }
 
 function setChatMode(nextMode) {
+  if (messageSendPending || editingMessageId) return;
   chatMode = nextMode;
   root.querySelectorAll("[data-chat-mode]").forEach((button) => {
     const active = button.dataset.chatMode === chatMode;
@@ -1063,6 +1079,11 @@ function updateUnreadBadge(mode) {
   badge.hidden = unreadMessages[mode] === 0;
 }
 
+function setChatNavigationDisabled(disabled) {
+  root.querySelector("#chat-friend").disabled = disabled;
+  root.querySelectorAll("[data-chat-mode]").forEach((button) => { button.disabled = disabled; });
+}
+
 function isMentioned(messageBody) {
   const name = currentProfile.display_name?.trim();
   if (!name) return false;
@@ -1077,7 +1098,7 @@ function showChatNotification(kind, message, senderName) {
   openButton.type = "button";
   openButton.append(element("strong", "", kind === "mention" ? "Vous avez été mentionné dans le salon public" : "Nouveau message privé"));
   openButton.append(element("span", "chat-notice-sender", senderName || "Membre OFM VA"));
-  openButton.append(element("span", "chat-notice-preview", message.body));
+  openButton.append(element("span", "chat-notice-preview", message.body || (message.image_path ? "Photo" : "")));
   openButton.addEventListener("click", () => {
     notice.remove();
     if (kind === "mention") {
@@ -1102,7 +1123,7 @@ async function pollIncomingMessages(isInitial = false) {
   notificationRequestPending = true;
   try {
     const recentSince = new Date(Date.now() - 60_000).toISOString();
-    const columns = "id,sender_id,recipient_id,body,created_at";
+    const columns = "id,sender_id,recipient_id,body,image_path,created_at";
     const [publicResult, privateResult] = await Promise.all([
       supabase.from("messages").select(columns).is("recipient_id", null).gte("created_at", recentSince).order("created_at").limit(100),
       supabase.from("messages").select(columns).eq("recipient_id", currentUser.id).gte("created_at", recentSince).order("created_at").limit(100),
@@ -1140,7 +1161,7 @@ async function pollIncomingMessages(isInitial = false) {
 }
 
 async function loadMessages() {
-  if (messageRequestPending) return;
+  if (messageRequestPending || editingMessageId) return;
   if (chatMode === "private" && !selectedFriendId) {
     const list = root.querySelector("#message-list");
     list.replaceChildren(element("p", "empty-chat", "Choisissez un ami pour ouvrir une discussion privée."));
@@ -1149,7 +1170,7 @@ async function loadMessages() {
 
   messageRequestPending = true;
   try {
-    let query = supabase.from("messages").select("id,sender_id,recipient_id,body,created_at");
+    let query = supabase.from("messages").select("id,sender_id,recipient_id,body,image_path,created_at");
     if (chatMode === "public") {
       query = query.is("recipient_id", null);
     } else {
@@ -1168,10 +1189,11 @@ async function loadMessages() {
 }
 
 async function renderMessages(messages) {
+  if (editingMessageId) return;
   const list = root.querySelector("#message-list");
   const stayAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
-  list.replaceChildren();
   if (!messages.length) {
+    list.replaceChildren();
     list.append(element("p", "empty-chat", chatMode === "public"
       ? "Le salon est calme pour l’instant. Lancez la discussion."
       : "Aucun message pour le moment. Envoyez le premier message."));
@@ -1179,9 +1201,28 @@ async function renderMessages(messages) {
   }
 
   const senderIds = [...new Set(messages.map((message) => message.sender_id))];
+  const imagePaths = [...new Set(messages.map((message) => message.image_path).filter(Boolean))];
+  const now = Date.now();
+  const pathsToSign = imagePaths.filter((path) => (messageImageUrls.get(path)?.expiresAt ?? 0) <= now + 30_000);
+  if (pathsToSign.length) {
+    const { data: signedImages, error: imageError } = await supabase
+      .storage
+      .from(chatMediaBucket)
+      .createSignedUrls(pathsToSign, 300);
+    if (imageError) throw imageError;
+    signedImages?.forEach(({ path, signedUrl }) => {
+      if (path && signedUrl) messageImageUrls.set(path, { url: signedUrl, expiresAt: now + 270_000 });
+    });
+    const unavailable = imagePaths.filter((path) => (messageImageUrls.get(path)?.expiresAt ?? 0) <= Date.now());
+    if (unavailable.length) {
+      setStatus(root.querySelector("#community-status"), `${unavailable.length} photo${unavailable.length > 1 ? "s" : ""} ne peut${unavailable.length > 1 ? "vent" : ""} pas être chargée${unavailable.length > 1 ? "s" : ""}.`, true);
+    }
+  }
   const { data: senders, error } = await supabase.from("profiles").select("id,display_name,avatar_path").in("id", senderIds);
   if (error) throw error;
   const profiles = new Map((senders ?? []).map((sender) => [sender.id, sender]));
+  if (editingMessageId) return;
+  list.replaceChildren();
   messages.forEach((message) => {
     const row = element("article", `message-row${message.sender_id === currentUser.id ? " is-mine" : ""}`);
     const sender = profiles.get(message.sender_id);
@@ -1194,43 +1235,265 @@ async function renderMessages(messages) {
     const date = new Date(message.created_at);
     meta.append(element("time", "", Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date)));
     bubble.append(meta);
-    bubble.append(element("p", "", message.body));
+    if (message.body) bubble.append(element("p", "", message.body));
+    if (message.image_path) {
+      const signedImage = messageImageUrls.get(message.image_path);
+      if (signedImage && signedImage.expiresAt > Date.now()) {
+        const imageLink = element("a", "message-image-link");
+        imageLink.href = signedImage.url;
+        imageLink.target = "_blank";
+        imageLink.rel = "noopener noreferrer";
+        imageLink.setAttribute("aria-label", "Ouvrir la photo envoyée");
+        const image = element("img", "message-image");
+        image.src = signedImage.url;
+        image.alt = `Photo envoyée par ${sender?.display_name || "un membre"}`;
+        image.loading = "lazy";
+        image.decoding = "async";
+        imageLink.append(image);
+        bubble.append(imageLink);
+      } else {
+        bubble.append(element("p", "message-image-unavailable", "Photo indisponible."));
+      }
+    }
+    if (message.sender_id === currentUser.id) {
+      const actions = element("div", "message-actions");
+      const edit = element("button", "message-action", "Modifier");
+      edit.type = "button";
+      edit.addEventListener("click", () => beginMessageEdit(message, bubble, meta));
+      const remove = element("button", "message-action is-destructive", "Supprimer");
+      remove.type = "button";
+      remove.addEventListener("click", () => deleteMessage(message));
+      actions.append(edit, remove);
+      meta.append(actions);
+    }
     row.append(bubble);
     list.append(row);
   });
   if (stayAtBottom) list.scrollTop = list.scrollHeight;
 }
 
+function beginMessageEdit(message, bubble, meta) {
+  if (editingMessageId) return;
+  editingMessageId = message.id;
+  setChatNavigationDisabled(true);
+  meta.querySelector(".message-actions")?.remove();
+  const form = element("form", "message-edit-form");
+  const input = element("textarea", "message-edit-input");
+  input.value = message.body;
+  input.rows = 3;
+  input.maxLength = 2000;
+  input.required = !message.image_path;
+  input.setAttribute("aria-label", "Modifier le texte du message");
+  const actions = element("div", "message-edit-actions");
+  const save = element("button", "message-action is-primary", "Enregistrer");
+  save.type = "submit";
+  const cancel = element("button", "message-action", "Annuler");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => {
+    editingMessageId = null;
+    setChatNavigationDisabled(false);
+    void loadMessages();
+  });
+  actions.append(save, cancel);
+  form.append(input, actions);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const body = input.value.trim();
+    if (!body && !message.image_path) {
+      setStatus(root.querySelector("#community-status"), "Un message sans photo ne peut pas être vide.", true);
+      return;
+    }
+    save.disabled = true;
+    let result;
+    try {
+      result = await supabase
+        .from("messages")
+        .update({ body })
+        .eq("id", message.id)
+        .eq("sender_id", currentUser.id)
+        .select("id")
+        .maybeSingle();
+    } catch (error) {
+      save.disabled = false;
+      setStatus(root.querySelector("#community-status"), `Le message n'a pas pu être modifié : ${error instanceof Error ? error.message : "erreur réseau inconnue"}`, true);
+      return;
+    }
+    const { data, error } = result;
+    if (error || !data) {
+      save.disabled = false;
+      setStatus(root.querySelector("#community-status"), error
+        ? `Le message n'a pas pu être modifié : ${error.message}`
+        : "Ce message n'est plus disponible ou ne vous appartient pas.", true);
+      return;
+    }
+    editingMessageId = null;
+    setChatNavigationDisabled(false);
+    setStatus(root.querySelector("#community-status"), "Le message a été modifié.");
+    await loadMessages();
+  });
+  bubble.replaceChildren(meta, form);
+  input.focus();
+}
+
+async function removeChatImage(path) {
+  try {
+    const { error } = await supabase.storage.from(chatMediaBucket).remove([path]);
+    return error;
+  } catch (error) {
+    return error instanceof Error ? error : new Error("erreur réseau inconnue");
+  }
+}
+
+async function deleteMessage(message) {
+  if (!window.confirm("Supprimer définitivement ce message ?")) return;
+  let result;
+  try {
+    result = await supabase
+      .from("messages")
+      .delete()
+      .eq("id", message.id)
+      .eq("sender_id", currentUser.id)
+      .select("id,image_path")
+      .maybeSingle();
+  } catch (error) {
+    setStatus(root.querySelector("#community-status"), `Le message n'a pas pu être supprimé : ${error instanceof Error ? error.message : "erreur réseau inconnue"}`, true);
+    return;
+  }
+  const { data, error } = result;
+  if (error) {
+    setStatus(root.querySelector("#community-status"), `Le message n'a pas pu être supprimé : ${error.message}`, true);
+    return;
+  }
+  if (!data) {
+    setStatus(root.querySelector("#community-status"), "Ce message n'est plus disponible ou ne vous appartient pas.", true);
+    return;
+  }
+  if (data.image_path) {
+    const cleanupError = await removeChatImage(data.image_path);
+    messageImageUrls.delete(data.image_path);
+    if (cleanupError) {
+      setStatus(root.querySelector("#community-status"), `Le message a été supprimé, mais sa photo n'a pas pu être supprimée du stockage : ${cleanupError.message}`, true);
+      await loadMessages();
+      return;
+    }
+  }
+  setStatus(root.querySelector("#community-status"), "Le message a été supprimé.");
+  await loadMessages();
+}
+
+function clearMessageImageSelection() {
+  const input = root.querySelector("#message-image");
+  const preview = root.querySelector("#message-attachment-preview");
+  input.value = "";
+  preview.replaceChildren();
+  preview.hidden = true;
+  if (messageImagePreviewUrl) URL.revokeObjectURL(messageImagePreviewUrl);
+  messageImagePreviewUrl = "";
+}
+
+function previewMessageImage(file) {
+  const preview = root.querySelector("#message-attachment-preview");
+  if (messageImagePreviewUrl) URL.revokeObjectURL(messageImagePreviewUrl);
+  messageImagePreviewUrl = URL.createObjectURL(file);
+  preview.replaceChildren();
+  const image = element("img", "message-attachment-thumbnail");
+  image.src = messageImagePreviewUrl;
+  image.alt = "Aperçu de la photo à envoyer";
+  const filename = element("span", "message-attachment-name", file.name);
+  const remove = element("button", "message-action", "Retirer");
+  remove.type = "button";
+  remove.addEventListener("click", clearMessageImageSelection);
+  preview.append(image, filename, remove);
+  preview.hidden = false;
+}
+
 async function sendMessage(event) {
   event.preventDefault();
   const bodyInput = root.querySelector("#message-body");
   const body = bodyInput.value.trim();
-  if (!body) return;
-  if (chatMode === "private" && !selectedFriendId) {
+  const imageInput = root.querySelector("#message-image");
+  const imageFile = imageInput.files?.[0] ?? null;
+  if (!body && !imageFile) {
+    setStatus(root.querySelector("#community-status"), "Écrivez un message ou ajoutez une photo.", true);
+    return;
+  }
+  if (imageFile && !isSupportedImage(imageFile)) {
+    setStatus(root.querySelector("#community-status"), "Choisissez une image JPG, PNG, WebP ou AVIF de 5 Mo maximum.", true);
+    return;
+  }
+  const messageMode = chatMode;
+  const recipientId = messageMode === "private" ? selectedFriendId : null;
+  if (messageMode === "private" && !recipientId) {
     setStatus(root.querySelector("#community-status"), "Choisissez un ami avant d'envoyer un message privé.", true);
     return;
   }
 
-  const submit = root.querySelector("#message-form button");
+  const submit = root.querySelector("#send-message");
+  messageSendPending = true;
   submit.disabled = true;
-  const { error } = await supabase.from("messages").insert({
-    sender_id: currentUser.id,
-    recipient_id: chatMode === "private" ? selectedFriendId : null,
-    body,
-  });
-  submit.disabled = false;
-  if (error) {
-    setStatus(root.querySelector("#community-status"), `Le message n'a pas été envoyé : ${error.message}`, true);
-    return;
+  bodyInput.disabled = true;
+  imageInput.disabled = true;
+  setChatNavigationDisabled(true);
+  root.querySelectorAll("#message-attachment-preview button").forEach((button) => { button.disabled = true; });
+  let imagePath = "";
+  try {
+    if (imageFile) {
+      imagePath = `messages/${currentUser.id}/${crypto.randomUUID()}.${imageExtensions.get(imageFile.type)}`;
+      const { error: uploadError } = await supabase.storage.from(chatMediaBucket).upload(imagePath, imageFile, {
+        cacheControl: "3600",
+        contentType: imageFile.type,
+        upsert: false,
+      });
+      if (uploadError) throw new Error(`La photo n'a pas pu être envoyée : ${uploadError.message}`);
+    }
+    const { error } = await supabase.from("messages").insert({
+      sender_id: currentUser.id,
+      recipient_id: recipientId,
+      body,
+      image_path: imagePath,
+    });
+    if (error) {
+      const cleanupError = imagePath ? await removeChatImage(imagePath) : null;
+      imagePath = "";
+      const cleanupMessage = cleanupError ? ` La photo temporaire n'a pas pu être supprimée : ${cleanupError.message}` : "";
+      throw new Error(`Le message n'a pas été envoyé : ${error.message}${cleanupMessage}`);
+    }
+    imagePath = "";
+    bodyInput.value = "";
+    clearMessageImageSelection();
+    setStatus(root.querySelector("#community-status"), "");
+    await loadMessages();
+  } catch (error) {
+    let cleanupMessage = "";
+    if (imagePath) {
+      const cleanupError = await removeChatImage(imagePath);
+      if (cleanupError) cleanupMessage = ` La photo temporaire n'a pas pu être supprimée : ${cleanupError.message}`;
+      imagePath = "";
+    }
+    setStatus(root.querySelector("#community-status"), `Le message n'a pas pu être envoyé : ${error instanceof Error ? error.message : "erreur inconnue"}${cleanupMessage}`, true);
+  } finally {
+    messageSendPending = false;
+    submit.disabled = false;
+    bodyInput.disabled = false;
+    imageInput.disabled = false;
+    setChatNavigationDisabled(false);
   }
-  bodyInput.value = "";
-  setStatus(root.querySelector("#community-status"), "");
-  await loadMessages();
 }
 
 async function initializeCommunity() {
   root.querySelector("#member-search-form").addEventListener("submit", searchMembers);
   root.querySelector("#message-form").addEventListener("submit", sendMessage);
+  root.querySelector("#message-image").addEventListener("change", (event) => {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+    if (!isSupportedImage(file)) {
+      clearMessageImageSelection();
+      setStatus(root.querySelector("#community-status"), "Choisissez une image JPG, PNG, WebP ou AVIF de 5 Mo maximum.", true);
+      return;
+    }
+    previewMessageImage(file);
+    setStatus(root.querySelector("#community-status"), "");
+  });
   root.querySelector("#refresh-chat").addEventListener("click", loadMessages);
   root.querySelectorAll("[data-chat-mode]").forEach((button) => {
     button.addEventListener("click", () => setChatMode(button.dataset.chatMode));

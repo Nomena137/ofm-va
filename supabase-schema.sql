@@ -90,6 +90,19 @@ set public = true,
     file_size_limit = 5242880,
     allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'ofm-chat-media',
+  'ofm-chat-media',
+  false,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'image/avif']
+)
+on conflict (id) do update
+set public = false,
+    file_size_limit = 5242880,
+    allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+
 drop policy if exists ofm_media_public_read on storage.objects;
 create policy ofm_media_public_read
   on storage.objects for select to anon, authenticated
@@ -484,17 +497,43 @@ create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
   sender_id uuid not null references public.profiles (id) on delete cascade,
   recipient_id uuid references public.profiles (id) on delete cascade,
-  body text not null check (char_length(trim(body)) between 1 and 2000),
-  created_at timestamptz not null default now()
+  body text not null,
+  image_path text not null default '',
+  created_at timestamptz not null default now(),
+  constraint messages_body_content_check check (
+    char_length(trim(body)) between 0 and 2000
+    and (char_length(trim(body)) > 0 or image_path <> '')
+  ),
+  constraint messages_image_path_owner check (
+    image_path = '' or image_path ~ ('^messages/' || sender_id::text || '/[A-Za-z0-9-]+[.](jpg|png|webp|avif)$')
+  )
 );
+
+alter table public.messages add column if not exists image_path text not null default '';
+alter table public.messages drop constraint if exists messages_body_check;
+alter table public.messages drop constraint if exists messages_body_content_check;
+alter table public.messages
+  add constraint messages_body_content_check check (
+    char_length(trim(body)) between 0 and 2000
+    and (char_length(trim(body)) > 0 or image_path <> '')
+  );
+alter table public.messages drop constraint if exists messages_image_path_owner;
+alter table public.messages
+  add constraint messages_image_path_owner check (
+    image_path = '' or image_path ~ ('^messages/' || sender_id::text || '/[A-Za-z0-9-]+[.](jpg|png|webp|avif)$')
+  );
 
 create index if not exists messages_public_created_idx
   on public.messages (created_at desc) where recipient_id is null;
 create index if not exists messages_private_created_idx
   on public.messages (sender_id, recipient_id, created_at desc) where recipient_id is not null;
+create index if not exists messages_image_path_idx
+  on public.messages (image_path) where image_path <> '';
 
 alter table public.messages enable row level security;
 grant select, insert, delete on public.messages to authenticated;
+revoke update on public.messages from authenticated;
+grant update (body) on public.messages to authenticated;
 
 drop policy if exists messages_read_visible on public.messages;
 create policy messages_read_visible
@@ -536,6 +575,42 @@ drop policy if exists messages_delete_sender on public.messages;
 create policy messages_delete_sender
   on public.messages for delete to authenticated
   using (sender_id = (select auth.uid()));
+
+drop policy if exists messages_update_sender on public.messages;
+create policy messages_update_sender
+  on public.messages for update to authenticated
+  using (sender_id = (select auth.uid()))
+  with check (sender_id = (select auth.uid()));
+
+drop policy if exists ofm_chat_media_read_message_participant on storage.objects;
+create policy ofm_chat_media_read_message_participant
+  on storage.objects for select to authenticated
+  using (
+    bucket_id = 'ofm-chat-media'
+    and exists (
+      select 1
+      from public.messages m
+      where m.image_path = storage.objects.name
+    )
+  );
+
+drop policy if exists ofm_chat_media_upload_owner on storage.objects;
+create policy ofm_chat_media_upload_owner
+  on storage.objects for insert to authenticated
+  with check (
+    bucket_id = 'ofm-chat-media'
+    and (storage.foldername(name))[1] = 'messages'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  );
+
+drop policy if exists ofm_chat_media_delete_owner on storage.objects;
+create policy ofm_chat_media_delete_owner
+  on storage.objects for delete to authenticated
+  using (
+    bucket_id = 'ofm-chat-media'
+    and (storage.foldername(name))[1] = 'messages'
+    and (storage.foldername(name))[2] = (select auth.uid())::text
+  );
 
 create or replace function public.handle_new_user()
 returns trigger

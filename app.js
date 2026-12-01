@@ -53,6 +53,8 @@ function clearMessage() {
   formMessage.hidden = true;
 }
 
+setMode("login");
+
 function isConfigured() {
   return !SUPABASE_URL.includes("YOUR-PROJECT")
     && !SUPABASE_ANON_KEY.includes("YOUR-SUPABASE");

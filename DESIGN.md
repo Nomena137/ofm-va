@@ -15,7 +15,7 @@ Dot-Grid Minimalism: a dark, precise workspace with a regular field of micro-poi
 
 ## Components and layout
 
-Use compact system typography, restrained 6–8px control radii, thin blue-slate outlines, and clear text contrast. Primary actions use a solid blue fill with dark text. Inputs have a darker inset surface and a visible blue focus state. Active navigation, selected filters, and chat messages use muted navy-blue fills rather than glow effects.
+Use Inter for body and interface text, with Space Grotesk for headings and the wordmark. Keep role sizes and weights consistent, restrained 6–8px control radii, thin blue-slate outlines, and clear text contrast. Primary actions use a solid blue fill with dark text. Inputs have a darker inset surface and a visible blue focus state. Active navigation, selected filters, and chat messages use muted navy-blue fills rather than glow effects.
 
 Use a consistent family of 18px rounded-stroke SVG utility icons for navigation, search, actions, and states. Keep platform logos as their supplied brand assets.
 
@@ -31,4 +31,4 @@ The community uses a two-pane messaging layout: the public room and accepted con
 
 ## Interaction
 
-Preserve the existing email/password flow, six-digit confirmation, Google and Discord sign-in, workspace navigation, and reduced-motion behavior. Blue consistently marks focus, selection, and primary action; red and amber continue to communicate errors and warnings. Keep profile presentation, location, and portfolio private; only the display name and profile photo appear in community lists.
+Preserve the existing email/password flow, six-digit confirmation, Google and Discord sign-in, workspace navigation, and reduced-motion behavior. The dot grid stays still while very subtle blue ambient glows drift slowly behind it; disable this motion for users who prefer reduced motion. Blue consistently marks focus, selection, and primary action; red and amber continue to communicate errors and warnings. Keep profile presentation, location, and portfolio private; only the display name and profile photo appear in community lists.

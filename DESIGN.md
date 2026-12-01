@@ -1,0 +1,28 @@
+# OFM VA Design System
+
+## Direction
+
+Dot-Grid Minimalism: a dark, precise workspace with a regular field of micro-points and an electric-blue signal color. The texture supports the technical character without competing with offers, profile details, or messages.
+
+## Palette
+
+- Page: `#080c14`, overlaid with a low-contrast 18px radial micro-dot grid.
+- Surfaces: `#0f1623`, raised `#141e2e`, soft `#1a2639`.
+- Text: `#edf3ff`; secondary `#a9b6ca`; quiet `#8796ad`.
+- Borders: `#263449` and `#374b66`.
+- Primary accent: `#63adff`; interactive hover: `#83c0ff`.
+- Destructive and warning states retain distinct semantic colors.
+
+## Components and layout
+
+Use compact system typography, restrained 6–8px control radii, thin blue-slate outlines, and clear text contrast. Primary actions use a solid blue fill with dark text. Inputs have a darker inset surface and a visible blue focus state. Active navigation, selected filters, and chat messages use muted navy-blue fills rather than glow effects.
+
+Use a consistent family of 18px rounded-stroke SVG utility icons for navigation, search, actions, and states. Keep platform logos as their supplied brand assets.
+
+The sign-in page keeps its two-column product explanation and account flow on wide screens, stacking on mobile. Authenticated pages retain the shared sidebar/top-bar workspace and collapse the sidebar into the existing mobile menu. Panels remain quiet, solid surfaces over the dotted page background.
+
+The wordmark keeps an outlined empty logo slot until an administrator uploads the site image. The profile editor previews a member-owned photo and clearly separates community-facing name/photo from private personal details. Community notifications use compact actionable message bubbles and unread counts on the chat modes.
+
+## Interaction
+
+Preserve the existing email/password flow, six-digit confirmation, Google and Discord sign-in, workspace navigation, and reduced-motion behavior. Blue consistently marks focus, selection, and primary action; red and amber continue to communicate errors and warnings. Keep profile presentation, location, and portfolio private; only the display name and profile photo appear in community lists.

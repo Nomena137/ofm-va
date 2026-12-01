@@ -1,17 +1,57 @@
 # OFM VA
 
-Site d'inscription et de connexion en français, prêt pour GitHub Pages. Supabase Auth gère les comptes et les mots de passe ; le nom est enregistré dans les métadonnées du compte.
+OFM VA est un espace pour assistants virtuels : offres d'emploi sélectionnées par l'administrateur, profils membres, demandes d'amitié et discussions publiques ou privées. L'interface est hébergée comme site statique sur GitHub Pages ; Supabase fournit l'authentification et la base de données.
 
 ## Configuration de Supabase
 
-1. Dans **Project Settings → API**, vérifiez que l'URL et la clé publishable du projet correspondent à celles déjà définies dans [`config.js`](./config.js).
-2. Dans **Authentication → URL Configuration**, définissez `https://nomena137.github.io/ofm-va/` comme URL du site et ajoutez cette même URL aux redirections autorisées.
-3. Les nouvelles inscriptions peuvent demander une confirmation par e-mail selon les réglages Auth du projet.
+### 1. Clés publiques
 
-Supabase Auth stocke les comptes dans sa base de données et gère les mots de passe. La clé publishable/anon est destinée au navigateur ; ne mettez jamais une clé `service_role` ou un mot de passe dans le dépôt.
+Dans **Project Settings → API**, vérifiez les valeurs `SUPABASE_URL` et `SUPABASE_ANON_KEY` de [`config.js`](./config.js). La clé publishable/anon est prévue pour le navigateur. N'ajoutez jamais de clé `service_role`, de mot de passe OAuth ou de secret dans ce dépôt public.
+
+### 2. Schéma et compte administrateur
+
+1. Ouvrez [`supabase-schema.sql`](./supabase-schema.sql) et copiez son contenu dans **SQL Editor** de Supabase.
+2. Dans l'éditeur Supabase uniquement, remplacez `your-admin-email@example.com` par l'adresse e-mail du propriétaire, puis exécutez le script.
+3. Ne remplacez pas l'adresse dans le fichier du dépôt : la liste des administrateurs doit rester privée. Le script crée les profils, les offres, les amitiés et les messages avec leurs règles RLS.
+
+Le compte correspondant à cette adresse reçoit le rôle administrateur. Les autres comptes peuvent consulter les offres, modifier leur propre profil, envoyer des demandes d'amitié et discuter selon les règles définies dans le schéma. Vous pouvez réexécuter le script après une mise à jour du site pour ajouter les nouvelles tables, règles de sécurité et le stockage des images.
+
+Les photos de profil et le logo du site sont publics pour apparaître dans l'espace membre. Seuls les administrateurs peuvent modifier le logo; chaque membre ne peut gérer que sa propre photo. La présentation, la localisation et le lien de portfolio sont stockés séparément et restent accessibles uniquement à leur propriétaire. Le script migre aussi les anciennes présentations vers cet espace privé.
+
+### 3. E-mail de confirmation
+
+Dans **Authentication → Providers → Email**, activez l'inscription et la confirmation de l'adresse e-mail. Dans **Authentication → Email Templates → Confirm signup**, utilisez `{{ .Token }}` dans le message pour envoyer le code à 6 chiffres demandé par le site (et non `{{ .ConfirmationURL }}`). Après validation, l'application crée la session et redirige vers le tableau de bord. La limite d'envoi et la durée de validité du code restent celles définies dans Supabase.
+
+Le modèle peut afficher le code ainsi :
+
+```html
+<p>Votre code de confirmation OFM VA : <strong>{{ .Token }}</strong></p>
+```
+
+Le SMTP par défaut de Supabase est réservé aux adresses de l'équipe du projet et soumis à une limite d'envoi basse. Pour accepter les inscriptions d'autres adresses, configurez un SMTP personnalisé dans **Authentication → SMTP Settings**. Consultez le [guide SMTP de Supabase](https://supabase.com/docs/guides/auth/auth-smtp). N'enregistrez jamais les identifiants SMTP dans ce dépôt.
+
+### 4. Connexion Google et Discord
+
+Dans **Authentication → Providers**, activez Google et Discord, puis ajoutez les identifiants OAuth fournis par chaque fournisseur dans les paramètres Supabase. Ne les placez jamais dans les fichiers du site.
+
+Ajoutez l'URL de rappel affichée par Supabase dans la configuration OAuth du fournisseur, généralement `https://<project-ref>.supabase.co/auth/v1/callback`. Dans **Authentication → URL Configuration**, définissez l'URL du site et autorisez le retour vers :
+
+```text
+https://nomena137.github.io/ofm-va/dashboard.html
+```
+
+Le tableau de bord redirige ensuite les comptes non connectés vers la page d'accès.
 
 ## Déploiement GitHub Pages
 
-Le workflow [Deploy GitHub Pages](./.github/workflows/deploy.yml) publie le site à chaque push sur `main`. Dans le dépôt GitHub, activez **Settings → Pages → Source: GitHub Actions**. L'adresse du site sera `https://<nom-du-compte>.github.io/<nom-du-depot>/`.
+Le workflow [Deploy GitHub Pages](./.github/workflows/deploy.yml) publie le site à chaque push sur `main`. Dans le dépôt GitHub, activez **Settings → Pages → Source: GitHub Actions**. Le site public est disponible à l'adresse :
 
-Le site affiche les formulaires avant la configuration, mais l'inscription et la connexion ne seront actives qu'après l'ajout des paramètres Supabase.
+```text
+https://nomena137.github.io/ofm-va/
+```
+
+GitHub Pages ne nécessite pas de serveur applicatif. Les fonctions de connexion et les données nécessitent toutefois le projet Supabase configuré ci-dessus. Les nouvelles offres et l'activité de la communauté restent vides tant que de vraies données n'ont pas été ajoutées.
+
+### Icônes de marques
+
+Les logos locaux dans [`assets/brands`](./assets/brands) évitent une dépendance à un CDN à l'affichage. Les icônes de réseaux sociaux viennent de [Simple Icons](https://simpleicons.org/) (CC0), le logo LinkedIn de [Bootstrap Icons](https://icons.getbootstrap.com/) (licence MIT incluse) et le logo Google de FirebaseUI (licence Apache 2.0 incluse). Les marques et logos restent la propriété de leurs détenteurs respectifs.

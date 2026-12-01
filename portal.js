@@ -1,0 +1,1331 @@
+import { isSupabaseConfigured, pageUrl, supabase } from "./supabase-client.js";
+import { applySiteLogo, loadSiteLogo } from "./site-brand.js";
+
+const root = document.querySelector("#portal-root");
+const page = document.body.dataset.page;
+const mediaBucket = "ofm-media";
+const maxImageSize = 5 * 1024 * 1024;
+const imageExtensions = new Map([
+  ["image/jpeg", "jpg"],
+  ["image/png", "png"],
+  ["image/webp", "webp"],
+  ["image/avif", "avif"],
+]);
+const platforms = [
+  { id: "instagram", label: "Instagram", icon: "assets/brands/instagram.svg" },
+  { id: "tiktok", label: "TikTok", icon: "assets/brands/tiktok.svg" },
+  { id: "youtube", label: "YouTube", icon: "assets/brands/youtube.svg" },
+  { id: "facebook", label: "Facebook", icon: "assets/brands/facebook.svg" },
+  { id: "x", label: "X", icon: "assets/brands/x.svg" },
+  { id: "linkedin", label: "LinkedIn", icon: "assets/brands/linkedin.svg" },
+  { id: "whatsapp", label: "WhatsApp", icon: "assets/brands/whatsapp.svg" },
+  { id: "telegram", label: "Telegram", icon: "assets/brands/telegram.svg" },
+];
+
+function iconMarkup(name, className = "ui-icon") {
+  return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./assets/ui-icons.svg#${name}"></use></svg>`;
+}
+
+function createIcon(name, className = "ui-icon") {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("class", className);
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `./assets/ui-icons.svg#${name}`);
+  icon.append(use);
+  return icon;
+}
+
+const pageInfo = {
+  offers: { title: "Opportunités", subtitle: "Des offres sélectionnées pour les assistants virtuels." },
+  profile: { title: "Mon profil", subtitle: "Gérez votre photo et vos informations personnelles." },
+  community: { title: "Communauté", subtitle: "Retrouvez des assistants virtuels et échangez avec eux." },
+  settings: { title: "Paramètres", subtitle: "Gérez votre compte et votre accès." },
+  admin: { title: "Administration", subtitle: "Gérez les offres et l'identité visuelle du site." },
+};
+
+const pageMarkup = {
+  offers: `
+    <section class="page-heading-row">
+      <div><h2>Offres d'emploi</h2><p>Filtrez les opportunités par réseau social.</p></div>
+      <a class="button button-primary admin-only" id="admin-publish-link" href="./admin.html" hidden>Publier une offre <span class="button-icon">${iconMarkup("arrow-right")}</span></a>
+    </section>
+    <section class="panel offer-toolbar" aria-label="Rechercher et filtrer les offres">
+      <label class="search-field"><span class="search-field-icon">${iconMarkup("search")}</span><input id="offer-search" type="search" placeholder="Rechercher une offre..." autocomplete="off"></label>
+      <div class="platform-filters" id="platform-filters" aria-label="Filtrer par réseau"></div>
+    </section>
+    <div class="list-heading"><span id="offer-count">Chargement des offres…</span><span class="live-note"><i></i> Actualisé à l'ouverture</span></div>
+    <div class="offer-grid" id="offer-list" aria-live="polite"></div>
+  `,
+  profile: `
+    <section class="panel profile-panel">
+      <div class="panel-heading"><div><h2>Votre profil</h2><p>Votre nom et votre photo sont visibles dans la communauté. Les autres informations restent privées.</p></div><span class="panel-icon">${iconMarkup("user")}</span></div>
+      <form id="profile-form" class="stack-form">
+        <section class="profile-photo-section" aria-labelledby="profile-photo-title">
+          <span class="user-avatar profile-avatar" id="profile-avatar" aria-hidden="true">VA</span>
+          <div class="profile-photo-copy">
+            <h3 id="profile-photo-title">Photo de profil</h3>
+            <p>Visible par les membres. JPG, PNG, WebP ou AVIF, 5 Mo maximum.</p>
+            <div class="profile-photo-actions">
+              <input class="sr-only" id="profile-avatar-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+              <label class="button button-subtle file-picker" for="profile-avatar-file">Choisir une photo</label>
+              <button class="text-button" id="remove-profile-avatar" type="button" hidden>Retirer la photo</button>
+            </div>
+          </div>
+        </section>
+        <div class="field"><label for="profile-name">Nom affiché</label><input id="profile-name" type="text" maxlength="80" autocomplete="name" required></div>
+        <div class="field"><label for="profile-about">À propos <span class="field-hint">Privé</span></label><textarea id="profile-about" maxlength="800" rows="4" placeholder="Notez quelques informations personnelles sur votre activité de VA."></textarea><span class="field-hint">Visible uniquement par vous · 800 caractères maximum</span></div>
+        <div class="field"><label for="profile-location">Ville ou pays <span class="field-hint">Privé</span></label><input id="profile-location" type="text" maxlength="120" autocomplete="country-name" placeholder="Ex. Montréal, Canada"></div>
+        <div class="field"><label for="profile-website">Site ou portfolio <span class="field-hint">Privé</span></label><input id="profile-website" type="url" maxlength="2048" inputmode="url" placeholder="https://…"></div>
+        <p class="page-status" id="profile-status" role="status" aria-live="polite" hidden></p>
+        <button class="button button-primary button-fit" type="submit">Enregistrer le profil <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
+      </form>
+    </section>
+    <section class="quiet-note"><span class="note-mark">i</span><p>Votre adresse e-mail et les informations marquées « privé » ne sont pas visibles par les autres membres.</p></section>
+  `,
+  community: `
+    <section class="community-layout">
+      <div class="community-side">
+        <section class="panel member-panel">
+          <div class="panel-heading compact-heading"><div><h2>Trouver des VAs</h2><p>Recherchez par nom affiché.</p></div></div>
+          <form id="member-search-form" class="member-search"><input id="member-search" type="search" placeholder="Nom d'un membre" autocomplete="off" aria-label="Rechercher un membre"><button class="icon-button" type="submit" aria-label="Rechercher">${iconMarkup("search")}</button></form>
+          <div class="member-results" id="member-results"><p class="muted-copy">Les résultats apparaîtront ici.</p></div>
+        </section>
+        <section class="panel friends-panel">
+          <div class="panel-heading compact-heading"><div><h2>Mes connexions</h2><p>Demandes et amis acceptés.</p></div><span class="count-pill" id="friend-count">0</span></div>
+          <div class="friend-list" id="friend-list"><p class="muted-copy">Chargement des connexions…</p></div>
+        </section>
+      </div>
+      <section class="panel chat-panel">
+        <div class="chat-heading">
+          <div><h2 id="chat-title">Salon public</h2></div>
+          <button class="icon-button" id="refresh-chat" type="button" aria-label="Actualiser les messages">${iconMarkup("refresh")}</button>
+        </div>
+        <div class="chat-switch" role="group" aria-label="Type de discussion">
+          <button class="chat-mode is-active" type="button" data-chat-mode="public" aria-pressed="true">Public<span class="chat-unread" data-chat-unread="public" hidden></span></button>
+          <button class="chat-mode" type="button" data-chat-mode="private" aria-pressed="false">Privé<span class="chat-unread" data-chat-unread="private" hidden></span></button>
+        </div>
+        <div class="chat-notices" id="chat-notices" aria-live="polite" aria-relevant="additions text"></div>
+        <label class="chat-friend-select" id="chat-friend-wrap" hidden for="chat-friend">
+          <span>Discussion avec</span><select id="chat-friend"><option value="">Choisir un ami</option></select>
+        </label>
+        <p class="chat-privacy" id="chat-privacy">Salon visible par les membres connectés. Mentionnez quelqu’un avec @nom affiché.</p>
+        <div class="message-list" id="message-list" aria-live="polite"><p class="muted-copy">Chargement des messages…</p></div>
+        <form class="message-form" id="message-form">
+          <label class="sr-only" for="message-body">Votre message</label>
+          <textarea id="message-body" rows="2" maxlength="2000" placeholder="Écrire un message ou mentionner @nom…" required></textarea>
+          <button class="button button-primary" type="submit">Envoyer <span class="button-icon">${iconMarkup("send")}</span></button>
+        </form>
+        <p class="page-status" id="community-status" role="status" aria-live="polite" hidden></p>
+      </section>
+    </section>
+  `,
+  settings: `
+    <section class="panel settings-panel">
+      <div class="panel-heading"><div><h2>Compte</h2><p>Vos identifiants sont gérés par Supabase Auth.</p></div><span class="panel-icon">${iconMarkup("shield-check")}</span></div>
+      <div class="account-row"><span>Adresse e-mail</span><strong id="settings-email"></strong></div>
+      <form id="password-update-form" class="stack-form settings-form">
+        <h3>Changer de mot de passe</h3>
+        <div class="field"><label for="new-password">Nouveau mot de passe</label><input id="new-password" type="password" minlength="8" autocomplete="new-password" required></div>
+        <div class="field"><label for="confirm-password">Confirmer le mot de passe</label><input id="confirm-password" type="password" minlength="8" autocomplete="new-password" required></div>
+        <p class="page-status" id="settings-status" role="status" aria-live="polite" hidden></p>
+        <button class="button button-primary button-fit" type="submit">Mettre à jour le mot de passe <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
+      </form>
+    </section>
+    <section class="panel danger-panel">
+      <div><h2>Fin de session</h2><p>Déconnectez votre compte de cet appareil.</p></div>
+      <button class="button button-subtle" id="settings-signout" type="button">Se déconnecter</button>
+    </section>
+  `,
+  admin: `
+    <section class="admin-layout">
+      <section class="panel admin-form-panel">
+        <div class="panel-heading"><div><h2>Nouvelle offre</h2><p>Les offres publiées sont visibles par tous les membres.</p></div><span class="panel-icon">${iconMarkup("plus-circle")}</span></div>
+        <form id="offer-form" class="stack-form">
+          <div class="field"><label for="offer-title">Titre de l'offre</label><input id="offer-title" type="text" minlength="3" maxlength="120" placeholder="Ex. Assistant virtuel — gestion de communauté" required></div>
+          <div class="field"><label for="offer-description">Description</label><textarea id="offer-description" rows="5" minlength="10" maxlength="5000" placeholder="Décrivez les missions et les informations utiles." required></textarea></div>
+          <fieldset class="network-fieldset"><legend>Réseau social</legend><div class="network-picker" id="network-picker" role="group" aria-label="Choisir le réseau social"></div></fieldset>
+          <div class="field"><label for="offer-link">Lien vers l'offre</label><input id="offer-link" type="url" inputmode="url" placeholder="https://…" required></div>
+          <p class="page-status" id="admin-status" role="status" aria-live="polite" hidden></p>
+          <button class="button button-primary button-fit" type="submit">Publier l'offre <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
+        </form>
+      </section>
+      <section class="panel admin-list-panel">
+        <div class="panel-heading"><div><h2>Offres publiées</h2><p>Gérez les annonces de la communauté.</p></div><span class="count-pill" id="admin-offer-count">0</span></div>
+        <div class="admin-offer-list" id="admin-offer-list"><p class="muted-copy">Chargement des offres…</p></div>
+      </section>
+    </section>
+    <section class="panel admin-brand-panel">
+      <div class="panel-heading"><div><h2>Logo du site</h2><p>Ajoutez ou remplacez le logo affiché dans l’espace membre et sur la page de connexion.</p></div><span class="panel-icon">${iconMarkup("info")}</span></div>
+      <div class="admin-brand-content">
+        <span class="brand-logo-slot brand-logo-preview" id="admin-logo-preview" data-site-logo-slot role="img" aria-label="Emplacement vide pour le logo du site"></span>
+        <div class="admin-brand-controls">
+          <p>Image JPG, PNG, WebP ou AVIF · 5 Mo maximum</p>
+          <input class="sr-only" id="site-logo-file" type="file" accept="image/jpeg,image/png,image/webp,image/avif">
+          <label class="button button-subtle file-picker" for="site-logo-file">Choisir un logo</label>
+          <span class="field-hint" id="site-logo-file-name">Aucun nouveau fichier choisi</span>
+          <div class="admin-brand-actions">
+            <button class="button button-primary" id="save-site-logo" type="button">Enregistrer le logo</button>
+            <button class="button button-subtle" id="remove-site-logo" type="button">Retirer le logo</button>
+          </div>
+          <p class="page-status" id="site-logo-status" role="status" aria-live="polite" hidden></p>
+        </div>
+      </div>
+    </section>
+  `,
+};
+
+let currentUser = null;
+let currentProfile = null;
+let currentPageStatus = null;
+let chatMode = "public";
+let selectedFriendId = "";
+let refreshTimer = null;
+let messageRequestPending = false;
+let notificationRequestPending = false;
+let friendshipRows = [];
+let profileById = new Map();
+let seenMessageIds = new Set();
+const unreadMessages = { public: 0, private: 0 };
+let offers = [];
+let selectedPlatform = platforms[0].id;
+
+function element(tagName, className, text) {
+  const node = document.createElement(tagName);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function initials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "VA";
+}
+
+function showAvatar(node, path, name) {
+  node.replaceChildren();
+  node.classList.toggle("has-avatar", Boolean(path));
+  if (!path) {
+    node.textContent = initials(name || "");
+    return;
+  }
+  const image = document.createElement("img");
+  image.src = supabase.storage.from(mediaBucket).getPublicUrl(path).data.publicUrl;
+  image.alt = "";
+  image.loading = "lazy";
+  image.decoding = "async";
+  image.addEventListener("error", () => {
+    node.classList.remove("has-avatar");
+    node.textContent = initials(name || "");
+  }, { once: true });
+  node.append(image);
+}
+
+function setShellAvatar(path, name) {
+  showAvatar(root.querySelector("#sidebar-avatar"), path, name);
+  showAvatar(root.querySelector("#top-avatar"), path, name);
+}
+
+function platformFor(id) {
+  return platforms.find((platform) => platform.id === id) ?? { id: "other", label: "Autre réseau" };
+}
+
+function setStatus(target, message, isError = false) {
+  target.textContent = message;
+  target.classList.toggle("is-error", isError);
+  target.hidden = !message;
+}
+
+function pageError(message) {
+  root.innerHTML = `
+    <main class="setup-screen">
+      <a class="wordmark" href="./index.html"><span class="brand-logo-slot" data-site-logo-slot aria-hidden="true"></span><span>OFM <span class="wordmark-muted">VA</span></span></a>
+      <section class="panel setup-panel"><span class="setup-mark">${iconMarkup("alert")}</span><h1>Espace en cours de configuration</h1><p id="setup-copy"></p><a class="button button-primary" href="https://github.com/Nomena137/ofm-va#configuration-de-supabase">Voir les étapes de configuration <span class="button-icon">${iconMarkup("external-link")}</span></a></section>
+    </main>`;
+  root.querySelector("#setup-copy").textContent = message;
+}
+
+function renderShell() {
+  const info = pageInfo[page] ?? pageInfo.offers;
+  document.title = `${info.title} — OFM VA`;
+  root.innerHTML = `
+    <div class="portal-layout">
+      <aside class="sidebar" id="sidebar">
+        <a class="wordmark sidebar-brand" href="./dashboard.html" aria-label="OFM VA, tableau de bord"><span class="brand-logo-slot" data-site-logo-slot aria-hidden="true"></span><span>OFM <span class="wordmark-muted">VA</span></span></a>
+        <p class="nav-caption">ESPACE DE TRAVAIL</p>
+        <nav class="main-nav" aria-label="Navigation principale">
+          <a class="nav-link" data-page-link="offers" href="./dashboard.html"><span class="nav-icon">${iconMarkup("briefcase")}</span><span>Offres</span></a>
+          <a class="nav-link" data-page-link="community" href="./community.html"><span class="nav-icon">${iconMarkup("users")}</span><span>Communauté</span></a>
+          <a class="nav-link" data-page-link="profile" href="./profile.html"><span class="nav-icon">${iconMarkup("user")}</span><span>Mon profil</span></a>
+          <a class="nav-link" data-page-link="settings" href="./settings.html"><span class="nav-icon">${iconMarkup("settings")}</span><span>Paramètres</span></a>
+          <a class="nav-link admin-only" data-page-link="admin" href="./admin.html" hidden><span class="nav-icon">${iconMarkup("plus-circle")}</span><span>Administration</span></a>
+        </nav>
+        <div class="sidebar-bottom">
+          <div class="sidebar-user"><span class="user-avatar" id="sidebar-avatar">VA</span><span class="sidebar-user-name" id="sidebar-name"></span></div>
+          <button class="nav-link signout-link" id="sidebar-signout" type="button"><span class="nav-icon">${iconMarkup("log-out")}</span><span>Se déconnecter</span></button>
+          <span class="sidebar-version">OFM VA <span>•</span> Espace membre</span>
+        </div>
+      </aside>
+      <div class="portal-main">
+        <header class="portal-topbar">
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">${iconMarkup("menu")}</button>
+          <div class="breadcrumb"><span>OFM VA</span><span class="crumb-separator">/</span><strong>${info.title}</strong></div>
+          <a class="topbar-profile" href="./profile.html"><span class="user-avatar small-avatar" id="top-avatar">VA</span><span id="top-name"></span></a>
+        </header>
+        <main class="portal-content">
+          <div class="content-heading"><div><h1>${info.title}</h1><p>${info.subtitle}</p></div><span class="workspace-state"><i></i> Espace actif</span></div>
+          <div id="page-status" class="page-status global-status" role="status" aria-live="polite" hidden></div>
+          <div id="page-content">${pageMarkup[page] ?? pageMarkup.offers}</div>
+        </main>
+      </div>
+    </div>`;
+
+  currentPageStatus = root.querySelector("#page-status");
+  root.querySelectorAll("[data-page-link]").forEach((link) => {
+    if (link.dataset.pageLink === page) link.classList.add("is-active");
+  });
+  root.querySelectorAll(".admin-only").forEach((link) => {
+    link.hidden = currentProfile.role !== "admin";
+  });
+  root.querySelector("#sidebar-name").textContent = currentProfile.display_name || currentUser.email || "Membre";
+  root.querySelector("#top-name").textContent = currentProfile.display_name || "Mon compte";
+  setShellAvatar(currentProfile.avatar_path, currentProfile.display_name || currentUser.email || "");
+  root.querySelector("#sidebar-signout").addEventListener("click", signOut);
+  root.querySelector("#menu-toggle").addEventListener("click", () => {
+    const sidebar = root.querySelector("#sidebar");
+    const isOpen = sidebar.classList.toggle("is-open");
+    const menuButton = root.querySelector("#menu-toggle");
+    menuButton.setAttribute("aria-expanded", String(isOpen));
+    menuButton.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
+    menuButton.innerHTML = iconMarkup(isOpen ? "close" : "menu");
+  });
+}
+
+async function signOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    setStatus(currentPageStatus, "La déconnexion n'a pas abouti. Réessayez.", true);
+    return;
+  }
+  window.location.replace(pageUrl("index.html"));
+}
+
+function renderPlatformMark(platform, extraClass = "") {
+  const mark = element("span", `network-mark network-${platform.id} ${extraClass}`);
+  mark.setAttribute("aria-hidden", "true");
+  if (platform.icon) {
+    const image = element("img", "brand-icon");
+    image.src = new URL(platform.icon, import.meta.url).href;
+    image.alt = "";
+    mark.append(image);
+  } else {
+    mark.append(createIcon("external-link"));
+  }
+  return mark;
+}
+
+function renderOffers(items, container, emptyMessage) {
+  container.replaceChildren();
+  if (items.length === 0) {
+    const empty = element("div", "empty-state");
+    const emptySymbol = element("span", "empty-symbol");
+    emptySymbol.append(createIcon("search"));
+    empty.append(emptySymbol);
+    empty.append(element("h3", "", emptyMessage));
+    empty.append(element("p", "", "Les annonces publiées par OFM VA apparaîtront dans cet espace."));
+    container.append(empty);
+    return;
+  }
+
+  items.forEach((offer) => {
+    const platform = platformFor(offer.platform);
+    const card = element("article", "offer-card");
+    const header = element("div", "offer-card-header");
+    const network = element("span", "network-badge");
+    network.append(renderPlatformMark(platform));
+    network.append(element("span", "", platform.label));
+    header.append(network);
+    const date = new Date(offer.created_at);
+    header.append(element("time", "offer-date", Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date)));
+    card.append(header);
+    card.append(element("h3", "", offer.title));
+    const description = element("p", "offer-description", offer.description);
+    card.append(description);
+    const url = safeHttpUrl(offer.link);
+    if (url) {
+      const link = element("a", "offer-link", "Consulter l'offre");
+      link.append(createIcon("external-link"));
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      card.append(link);
+    }
+    container.append(card);
+  });
+}
+
+function safeHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function isSupportedImage(file) {
+  return imageExtensions.has(file.type) && file.size > 0 && file.size <= maxImageSize;
+}
+
+async function initializeSiteBranding() {
+  const fileInput = root.querySelector("#site-logo-file");
+  const fileName = root.querySelector("#site-logo-file-name");
+  const saveButton = root.querySelector("#save-site-logo");
+  const removeButton = root.querySelector("#remove-site-logo");
+  const status = root.querySelector("#site-logo-status");
+  const preview = root.querySelector("#admin-logo-preview");
+  let selectedFile = null;
+  let logoPath = "";
+  let previewUrl = "";
+
+  const { data, error } = await supabase.from("site_settings").select("logo_path").eq("id", true).maybeSingle();
+  if (error) {
+    setStatus(status, `Impossible de charger le logo actuel : ${error.message}`, true);
+    return;
+  }
+  logoPath = data?.logo_path ?? "";
+  applySiteLogo(supabase, document, logoPath);
+  removeButton.hidden = !logoPath;
+
+  fileInput.addEventListener("change", () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    if (!isSupportedImage(file)) {
+      fileInput.value = "";
+      selectedFile = null;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+      fileName.textContent = "Aucun nouveau fichier choisi";
+      applySiteLogo(supabase, document, logoPath);
+      setStatus(status, "Choisissez une image JPG, PNG, WebP ou AVIF de 5 Mo maximum.", true);
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    selectedFile = file;
+    fileName.textContent = file.name;
+    const image = document.createElement("img");
+    image.src = previewUrl;
+    image.alt = "";
+    preview.replaceChildren(image);
+    preview.classList.add("has-logo");
+    setStatus(status, "");
+  });
+
+  saveButton.addEventListener("click", async () => {
+    if (!selectedFile) {
+      setStatus(status, "Choisissez d'abord le fichier du logo à enregistrer.", true);
+      return;
+    }
+    saveButton.disabled = true;
+    removeButton.disabled = true;
+    const nextPath = `site/${crypto.randomUUID()}.${imageExtensions.get(selectedFile.type)}`;
+    const { error: uploadError } = await supabase.storage.from(mediaBucket).upload(nextPath, selectedFile, {
+      cacheControl: "3600",
+      contentType: selectedFile.type,
+      upsert: false,
+    });
+    if (uploadError) {
+      saveButton.disabled = false;
+      removeButton.disabled = false;
+      setStatus(status, `Le logo n'a pas été téléversé : ${uploadError.message}`, true);
+      return;
+    }
+    const { error: updateError } = await supabase
+      .from("site_settings")
+      .update({ logo_path: nextPath })
+      .eq("id", true)
+      .select("logo_path")
+      .single();
+    if (updateError) {
+      const { error: cleanupError } = await supabase.storage.from(mediaBucket).remove([nextPath]);
+      if (cleanupError) console.error("Le nouveau logo temporaire n'a pas pu être supprimé :", cleanupError);
+      saveButton.disabled = false;
+      removeButton.disabled = false;
+      setStatus(status, `Le logo a été téléversé, mais n'a pas pu être appliqué : ${updateError.message}`, true);
+      return;
+    }
+
+    const previousPath = logoPath;
+    logoPath = nextPath;
+    selectedFile = null;
+    fileInput.value = "";
+    fileName.textContent = "Aucun nouveau fichier choisi";
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+    applySiteLogo(supabase, document, logoPath);
+    removeButton.hidden = false;
+    saveButton.disabled = false;
+    removeButton.disabled = false;
+    if (previousPath.startsWith("site/")) {
+      const { error: cleanupError } = await supabase.storage.from(mediaBucket).remove([previousPath]);
+      if (cleanupError) {
+        setStatus(status, `Le logo est remplacé, mais l'ancienne image n'a pas pu être supprimée : ${cleanupError.message}`, true);
+        return;
+      }
+    }
+    setStatus(status, "Le logo du site a été mis à jour.");
+  });
+
+  removeButton.addEventListener("click", async () => {
+    if (!logoPath) return;
+    saveButton.disabled = true;
+    removeButton.disabled = true;
+    const previousPath = logoPath;
+    const { error: updateError } = await supabase
+      .from("site_settings")
+      .update({ logo_path: "" })
+      .eq("id", true)
+      .select("logo_path")
+      .single();
+    if (updateError) {
+      saveButton.disabled = false;
+      removeButton.disabled = false;
+      setStatus(status, `Le logo n'a pas pu être retiré : ${updateError.message}`, true);
+      return;
+    }
+    logoPath = "";
+    selectedFile = null;
+    fileInput.value = "";
+    fileName.textContent = "Aucun nouveau fichier choisi";
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+    applySiteLogo(supabase, document, "");
+    removeButton.hidden = true;
+    saveButton.disabled = false;
+    removeButton.disabled = false;
+    if (previousPath.startsWith("site/")) {
+      const { error: cleanupError } = await supabase.storage.from(mediaBucket).remove([previousPath]);
+      if (cleanupError) {
+        setStatus(status, `Le logo est masqué, mais l'ancienne image n'a pas pu être supprimée : ${cleanupError.message}`, true);
+        return;
+      }
+    }
+    setStatus(status, "Le logo du site a été retiré.");
+  });
+}
+
+async function initializeOffers() {
+  const filterContainer = root.querySelector("#platform-filters");
+  const list = root.querySelector("#offer-list");
+  const count = root.querySelector("#offer-count");
+  const search = root.querySelector("#offer-search");
+  let selected = "all";
+
+  const filterOptions = [{ id: "all", label: "Tous" }, ...platforms];
+  filterOptions.forEach((platform) => {
+    const button = element("button", `filter-chip${platform.id === "all" ? " is-active" : ""}`);
+    button.type = "button";
+    button.dataset.platform = platform.id;
+    button.setAttribute("aria-pressed", String(platform.id === "all"));
+    if (platform.id !== "all") button.append(renderPlatformMark(platform));
+    button.append(element("span", "", platform.label));
+    button.addEventListener("click", () => {
+      selected = platform.id;
+      filterContainer.querySelectorAll(".filter-chip").forEach((chip) => {
+        const active = chip.dataset.platform === selected;
+        chip.classList.toggle("is-active", active);
+        chip.setAttribute("aria-pressed", String(active));
+      });
+      applyFilters();
+    });
+    filterContainer.append(button);
+  });
+
+  function applyFilters() {
+    const query = search.value.trim().toLocaleLowerCase("fr");
+    const filtered = offers.filter((offer) => {
+      const matchesPlatform = selected === "all" || offer.platform === selected;
+      const matchesText = !query || `${offer.title} ${offer.description}`.toLocaleLowerCase("fr").includes(query);
+      return matchesPlatform && matchesText;
+    });
+    count.textContent = `${filtered.length} ${filtered.length === 1 ? "offre" : "offres"}`;
+    const empty = offers.length === 0
+      ? "Aucune offre n'est publiée pour le moment."
+      : "Aucune offre ne correspond à ces filtres.";
+    renderOffers(filtered, list, empty);
+  }
+
+  search.addEventListener("input", applyFilters);
+  const { data, error } = await supabase
+    .from("offers")
+    .select("id,title,description,platform,link,created_at")
+    .eq("is_published", true)
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    setStatus(currentPageStatus, `Impossible de charger les offres : ${error.message}`, true);
+    return;
+  }
+  offers = data ?? [];
+  applyFilters();
+}
+
+async function initializeProfile() {
+  const form = root.querySelector("#profile-form");
+  const nameInput = root.querySelector("#profile-name");
+  const aboutInput = root.querySelector("#profile-about");
+  const locationInput = root.querySelector("#profile-location");
+  const websiteInput = root.querySelector("#profile-website");
+  const avatarPreview = root.querySelector("#profile-avatar");
+  const avatarInput = root.querySelector("#profile-avatar-file");
+  const removeAvatarButton = root.querySelector("#remove-profile-avatar");
+  const status = root.querySelector("#profile-status");
+  let avatarFile = null;
+  let removeAvatar = false;
+  let previewUrl = "";
+
+  nameInput.value = currentProfile.display_name ?? "";
+  showAvatar(avatarPreview, currentProfile.avatar_path, currentProfile.display_name || currentUser.email || "");
+  removeAvatarButton.hidden = !currentProfile.avatar_path;
+  const { data: details, error: detailsError } = await supabase
+    .from("profile_details")
+    .select("about,location,website_url")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+  if (detailsError) {
+    setStatus(status, `Impossible de charger vos informations privées : ${detailsError.message}`, true);
+    return;
+  }
+  aboutInput.value = details?.about ?? "";
+  locationInput.value = details?.location ?? "";
+  websiteInput.value = details?.website_url ?? "";
+
+  avatarInput.addEventListener("change", () => {
+    const file = avatarInput.files?.[0];
+    if (!file) return;
+    if (!isSupportedImage(file)) {
+      avatarInput.value = "";
+      avatarFile = null;
+      removeAvatar = false;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+      showAvatar(avatarPreview, currentProfile.avatar_path, nameInput.value || currentUser.email || "");
+      removeAvatarButton.hidden = !currentProfile.avatar_path;
+      setStatus(status, "Choisissez une image JPG, PNG, WebP ou AVIF de 5 Mo maximum.", true);
+      return;
+    }
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
+    avatarFile = file;
+    removeAvatar = false;
+    const image = document.createElement("img");
+    image.src = previewUrl;
+    image.alt = "";
+    avatarPreview.replaceChildren(image);
+    avatarPreview.classList.add("has-avatar");
+    removeAvatarButton.hidden = false;
+    setStatus(status, "");
+  });
+
+  removeAvatarButton.addEventListener("click", () => {
+    avatarFile = null;
+    removeAvatar = true;
+    avatarInput.value = "";
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+    showAvatar(avatarPreview, "", nameInput.value || currentUser.email || "");
+    removeAvatarButton.hidden = true;
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setStatus(status, "");
+    const displayName = nameInput.value.trim();
+    if (!displayName) {
+      setStatus(status, "Saisissez un nom affiché pour votre profil.", true);
+      return;
+    }
+    const websiteUrl = websiteInput.value.trim() ? safeHttpUrl(websiteInput.value.trim()) : "";
+    if (websiteInput.value.trim() && !websiteUrl) {
+      setStatus(status, "Saisissez un lien de site commençant par http:// ou https://.", true);
+      return;
+    }
+    const submit = form.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    const previousAvatarPath = currentProfile.avatar_path ?? "";
+    let nextAvatarPath = previousAvatarPath;
+    let uploadedAvatarPath = "";
+    if (avatarFile) {
+      uploadedAvatarPath = `avatars/${currentUser.id}/${crypto.randomUUID()}.${imageExtensions.get(avatarFile.type)}`;
+      const { error: uploadError } = await supabase.storage.from(mediaBucket).upload(uploadedAvatarPath, avatarFile, {
+        cacheControl: "3600",
+        contentType: avatarFile.type,
+        upsert: false,
+      });
+      if (uploadError) {
+        submit.disabled = false;
+        setStatus(status, `La photo n'a pas été téléversée : ${uploadError.message}`, true);
+        return;
+      }
+      nextAvatarPath = uploadedAvatarPath;
+    } else if (removeAvatar) {
+      nextAvatarPath = "";
+    }
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ display_name: displayName, avatar_path: nextAvatarPath })
+      .eq("id", currentUser.id)
+      .select("id,display_name,avatar_path,role")
+      .single();
+
+    if (error) {
+      if (uploadedAvatarPath) {
+        const { error: cleanupError } = await supabase.storage.from(mediaBucket).remove([uploadedAvatarPath]);
+        if (cleanupError) console.error("La photo temporaire n'a pas pu être supprimée :", cleanupError);
+      }
+      submit.disabled = false;
+      setStatus(status, `Le profil n'a pas été enregistré : ${error.message}`, true);
+      return;
+    }
+
+    const { error: detailsSaveError } = await supabase.from("profile_details").upsert({
+      id: currentUser.id,
+      about: aboutInput.value.trim(),
+      location: locationInput.value.trim(),
+      website_url: websiteUrl,
+    }, { onConflict: "id" });
+    currentProfile = data;
+    root.querySelector("#sidebar-name").textContent = data.display_name || currentUser.email || "Membre";
+    root.querySelector("#top-name").textContent = data.display_name || "Mon compte";
+    setShellAvatar(data.avatar_path, data.display_name || currentUser.email || "");
+
+    let avatarCleanupError = null;
+    if (previousAvatarPath && previousAvatarPath !== nextAvatarPath && previousAvatarPath.startsWith(`avatars/${currentUser.id}/`)) {
+      const { error: removeError } = await supabase.storage.from(mediaBucket).remove([previousAvatarPath]);
+      avatarCleanupError = removeError;
+    }
+
+    avatarFile = null;
+    removeAvatar = false;
+    avatarInput.value = "";
+    removeAvatarButton.hidden = !data.avatar_path;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = "";
+
+    if (detailsSaveError) {
+      submit.disabled = false;
+      const cleanupMessage = avatarCleanupError ? ` L'ancienne photo n'a pas pu être supprimée : ${avatarCleanupError.message}` : "";
+      setStatus(status, `Votre nom et votre photo sont enregistrés, mais les informations privées n'ont pas été enregistrées : ${detailsSaveError.message}.${cleanupMessage}`, true);
+      return;
+    }
+
+    submit.disabled = false;
+    if (avatarCleanupError) {
+      setStatus(status, `Votre profil est enregistré, mais l'ancienne photo n'a pas pu être supprimée : ${avatarCleanupError.message}`, true);
+      return;
+    }
+    setStatus(status, "Votre profil a été mis à jour. Les informations privées restent visibles uniquement par vous.");
+  });
+}
+
+function pairIds(otherId) {
+  return [currentUser.id, otherId].sort((a, b) => a.localeCompare(b));
+}
+
+function getFriendship(otherId) {
+  const [userA, userB] = pairIds(otherId);
+  return friendshipRows.find((row) => row.user_a === userA && row.user_b === userB);
+}
+
+function memberCard(member, friendship = null) {
+  const card = element("article", "member-card");
+  const avatar = element("span", "user-avatar");
+  showAvatar(avatar, member.avatar_path, member.display_name || "");
+  card.append(avatar);
+  const copy = element("div", "member-copy");
+  copy.append(element("strong", "", member.display_name || "Membre OFM VA"));
+  card.append(copy);
+  const action = element("button", "small-action");
+  action.type = "button";
+
+  if (!friendship) {
+    action.textContent = "Ajouter";
+    action.addEventListener("click", () => sendFriendRequest(member.id, action));
+  } else if (friendship.status === "accepted") {
+    action.textContent = "Message";
+    action.addEventListener("click", () => openPrivateChat(member.id));
+  } else if (friendship.status === "pending" && friendship.requested_by === currentUser.id) {
+    action.textContent = "Demandée";
+    action.disabled = true;
+  } else if (friendship.status === "pending") {
+    action.textContent = "Accepter";
+    action.addEventListener("click", () => respondToFriendRequest(friendship, "accepted"));
+  } else {
+    action.textContent = "Ajouter";
+    action.addEventListener("click", () => restartFriendRequest(friendship, member.id, action));
+  }
+  card.append(action);
+  return card;
+}
+
+async function loadFriendships() {
+  const { data, error } = await supabase
+    .from("friendships")
+    .select("user_a,user_b,requested_by,status,created_at")
+    .or(`user_a.eq.${currentUser.id},user_b.eq.${currentUser.id}`)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+
+  friendshipRows = data ?? [];
+  const ids = [...new Set(friendshipRows.flatMap((row) => [row.user_a, row.user_b]).filter((id) => id !== currentUser.id))];
+  if (ids.length === 0) {
+    profileById = new Map();
+    return;
+  }
+
+  const { data: profiles, error: profileError } = await supabase
+    .from("profiles")
+    .select("id,display_name,avatar_path")
+    .in("id", ids);
+  if (profileError) throw profileError;
+  profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
+}
+
+function renderFriendships() {
+  const list = root.querySelector("#friend-list");
+  const accepted = friendshipRows.filter((row) => row.status === "accepted");
+  root.querySelector("#friend-count").textContent = String(accepted.length);
+  list.replaceChildren();
+
+  if (friendshipRows.length === 0) {
+    list.append(element("p", "muted-copy", "Vous n'avez pas encore de connexion. Recherchez un membre pour envoyer une demande."));
+    return;
+  }
+
+  friendshipRows.forEach((row) => {
+    const otherId = row.user_a === currentUser.id ? row.user_b : row.user_a;
+    const member = profileById.get(otherId) ?? { id: otherId, display_name: "Membre OFM VA" };
+    const card = memberCard(member, row);
+    if (row.status === "pending" && row.requested_by !== currentUser.id) {
+      const decline = element("button", "text-button decline-button", "Refuser");
+      decline.type = "button";
+      decline.addEventListener("click", () => respondToFriendRequest(row, "declined"));
+      card.append(decline);
+    }
+    list.append(card);
+  });
+}
+
+async function sendFriendRequest(memberId, button) {
+  button.disabled = true;
+  const [userA, userB] = pairIds(memberId);
+  const { error } = await supabase.from("friendships").insert({
+    user_a: userA,
+    user_b: userB,
+    requested_by: currentUser.id,
+    status: "pending",
+  });
+  if (error) {
+    setStatus(root.querySelector("#community-status"), `La demande n'a pas été envoyée : ${error.message}`, true);
+    button.disabled = false;
+    return;
+  }
+  await refreshFriendships();
+  setStatus(root.querySelector("#community-status"), "Demande d'ami envoyée.");
+}
+
+async function restartFriendRequest(friendship, memberId, button) {
+  button.disabled = true;
+  const removeResult = await supabase
+    .from("friendships")
+    .delete()
+    .eq("user_a", friendship.user_a)
+    .eq("user_b", friendship.user_b);
+  if (removeResult.error) {
+    setStatus(root.querySelector("#community-status"), `La demande n'a pas été renouvelée : ${removeResult.error.message}`, true);
+    button.disabled = false;
+    return;
+  }
+  await sendFriendRequest(memberId, button);
+}
+
+async function respondToFriendRequest(friendship, status) {
+  const { error } = await supabase
+    .from("friendships")
+    .update({ status })
+    .eq("user_a", friendship.user_a)
+    .eq("user_b", friendship.user_b);
+  if (error) {
+    setStatus(root.querySelector("#community-status"), `La demande n'a pas été mise à jour : ${error.message}`, true);
+    return;
+  }
+  await refreshFriendships();
+  setStatus(root.querySelector("#community-status"), status === "accepted" ? "Vous êtes maintenant amis." : "Demande refusée.");
+}
+
+async function refreshFriendships() {
+  try {
+    await loadFriendships();
+    renderFriendships();
+    populateChatFriends();
+  } catch (error) {
+    setStatus(root.querySelector("#community-status"), `Impossible de charger les connexions : ${error.message}`, true);
+  }
+}
+
+async function searchMembers(event) {
+  event.preventDefault();
+  const results = root.querySelector("#member-results");
+  const query = root.querySelector("#member-search").value.trim();
+  results.replaceChildren();
+  if (query.length < 2) {
+    results.append(element("p", "muted-copy", "Saisissez au moins deux caractères."));
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id,display_name,avatar_path")
+    .neq("id", currentUser.id)
+    .ilike("display_name", `%${query}%`)
+    .order("display_name")
+    .limit(20);
+  if (error) {
+    results.append(element("p", "form-error-copy", `Recherche impossible : ${error.message}`));
+    return;
+  }
+  if (!data?.length) {
+    results.append(element("p", "muted-copy", "Aucun membre trouvé pour cette recherche."));
+    return;
+  }
+
+  data.forEach((member) => results.append(memberCard(member, getFriendship(member.id))));
+}
+
+function populateChatFriends() {
+  const select = root.querySelector("#chat-friend");
+  if (!select) return;
+  const accepted = friendshipRows.filter((row) => row.status === "accepted");
+  const priorSelection = selectedFriendId;
+  select.replaceChildren(new Option("Choisir un ami", ""));
+  accepted.forEach((row) => {
+    const otherId = row.user_a === currentUser.id ? row.user_b : row.user_a;
+    const profile = profileById.get(otherId);
+    if (profile) select.add(new Option(profile.display_name || "Membre OFM VA", otherId));
+  });
+  if (accepted.some((row) => row.user_a === priorSelection || row.user_b === priorSelection)) {
+    select.value = priorSelection;
+  } else if (select.options.length > 1) {
+    select.selectedIndex = 1;
+    selectedFriendId = select.value;
+  }
+}
+
+function openPrivateChat(friendId) {
+  selectedFriendId = friendId;
+  setChatMode("private");
+  const select = root.querySelector("#chat-friend");
+  if (select) select.value = friendId;
+  root.querySelector("#chat-title").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function setChatMode(nextMode) {
+  chatMode = nextMode;
+  root.querySelectorAll("[data-chat-mode]").forEach((button) => {
+    const active = button.dataset.chatMode === chatMode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  root.querySelector("#chat-friend-wrap").hidden = chatMode !== "private";
+  root.querySelector("#chat-title").textContent = chatMode === "public" ? "Salon public" : "Message privé";
+  root.querySelector("#chat-privacy").textContent = chatMode === "public"
+    ? "Salon visible par les membres connectés. Mentionnez quelqu’un avec @nom affiché."
+    : "Les messages privés sont réservés aux amis acceptés.";
+  unreadMessages[nextMode] = 0;
+  updateUnreadBadge(nextMode);
+  void loadMessages();
+}
+
+function updateUnreadBadge(mode) {
+  const badge = root.querySelector(`[data-chat-unread="${mode}"]`);
+  if (!badge) return;
+  badge.textContent = unreadMessages[mode] > 99 ? "99+" : String(unreadMessages[mode]);
+  badge.hidden = unreadMessages[mode] === 0;
+}
+
+function isMentioned(messageBody) {
+  const name = currentProfile.display_name?.trim();
+  if (!name) return false;
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])@${escapedName}(?=$|[^\\p{L}\\p{N}_])`, "iu").test(messageBody);
+}
+
+function showChatNotification(kind, message, senderName) {
+  const region = root.querySelector("#chat-notices");
+  const notice = element("article", `chat-notice is-${kind}`);
+  const openButton = element("button", "chat-notice-open");
+  openButton.type = "button";
+  openButton.append(element("strong", "", kind === "mention" ? "Vous avez été mentionné dans le salon public" : "Nouveau message privé"));
+  openButton.append(element("span", "chat-notice-sender", senderName || "Membre OFM VA"));
+  openButton.append(element("span", "chat-notice-preview", message.body));
+  openButton.addEventListener("click", () => {
+    notice.remove();
+    if (kind === "mention") {
+      setChatMode("public");
+      return;
+    }
+    openPrivateChat(message.sender_id);
+  });
+  const dismiss = element("button", "chat-notice-dismiss", "×");
+  dismiss.type = "button";
+  dismiss.setAttribute("aria-label", "Fermer la notification");
+  dismiss.addEventListener("click", () => notice.remove());
+  notice.append(openButton, dismiss);
+  region.prepend(notice);
+  while (region.children.length > 3) region.lastElementChild.remove();
+  unreadMessages[kind === "mention" ? "public" : "private"] += 1;
+  updateUnreadBadge(kind === "mention" ? "public" : "private");
+}
+
+async function pollIncomingMessages(isInitial = false) {
+  if (notificationRequestPending) return;
+  notificationRequestPending = true;
+  try {
+    const recentSince = new Date(Date.now() - 60_000).toISOString();
+    const columns = "id,sender_id,recipient_id,body,created_at";
+    const [publicResult, privateResult] = await Promise.all([
+      supabase.from("messages").select(columns).is("recipient_id", null).gte("created_at", recentSince).order("created_at").limit(100),
+      supabase.from("messages").select(columns).eq("recipient_id", currentUser.id).gte("created_at", recentSince).order("created_at").limit(100),
+    ]);
+    if (publicResult.error) throw publicResult.error;
+    if (privateResult.error) throw privateResult.error;
+    const messages = [...(publicResult.data ?? []), ...(privateResult.data ?? [])];
+    const newMessages = messages.filter((message) => !seenMessageIds.has(message.id));
+    messages.forEach((message) => {
+      seenMessageIds.add(message.id);
+      if (seenMessageIds.size > 500) seenMessageIds.delete(seenMessageIds.values().next().value);
+    });
+    if (isInitial || !newMessages.length) return;
+
+    const senderIds = [...new Set(newMessages.map((message) => message.sender_id).filter((id) => id !== currentUser.id))];
+    if (!senderIds.length) return;
+    const { data: senders, error } = await supabase.from("profiles").select("id,display_name").in("id", senderIds);
+    if (error) throw error;
+    const names = new Map((senders ?? []).map((sender) => [sender.id, sender.display_name]));
+    newMessages.forEach((message) => {
+      if (message.sender_id === currentUser.id) return;
+      if (message.recipient_id === currentUser.id) {
+        if (chatMode !== "private" || selectedFriendId !== message.sender_id) {
+          showChatNotification("private", message, names.get(message.sender_id));
+        }
+      } else if (message.recipient_id === null && isMentioned(message.body)) {
+        showChatNotification("mention", message, names.get(message.sender_id));
+      }
+    });
+  } catch (error) {
+    setStatus(root.querySelector("#community-status"), `Impossible de vérifier les nouveaux messages : ${error.message}`, true);
+  } finally {
+    notificationRequestPending = false;
+  }
+}
+
+async function loadMessages() {
+  if (messageRequestPending) return;
+  if (chatMode === "private" && !selectedFriendId) {
+    const list = root.querySelector("#message-list");
+    list.replaceChildren(element("p", "empty-chat", "Choisissez un ami pour ouvrir une discussion privée."));
+    return;
+  }
+
+  messageRequestPending = true;
+  try {
+    let query = supabase.from("messages").select("id,sender_id,recipient_id,body,created_at");
+    if (chatMode === "public") {
+      query = query.is("recipient_id", null);
+    } else {
+      query = query.or(
+        `and(sender_id.eq.${currentUser.id},recipient_id.eq.${selectedFriendId}),and(sender_id.eq.${selectedFriendId},recipient_id.eq.${currentUser.id})`,
+      );
+    }
+    const { data, error } = await query.order("created_at", { ascending: true }).limit(100);
+    if (error) throw error;
+    await renderMessages(data ?? []);
+  } catch (error) {
+    setStatus(root.querySelector("#community-status"), `Impossible de charger les messages : ${error.message}`, true);
+  } finally {
+    messageRequestPending = false;
+  }
+}
+
+async function renderMessages(messages) {
+  const list = root.querySelector("#message-list");
+  const stayAtBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 60;
+  list.replaceChildren();
+  if (!messages.length) {
+    list.append(element("p", "empty-chat", chatMode === "public"
+      ? "Le salon est calme pour l’instant. Lancez la discussion."
+      : "Aucun message pour le moment. Envoyez le premier message."));
+    return;
+  }
+
+  const senderIds = [...new Set(messages.map((message) => message.sender_id))];
+  const { data: senders, error } = await supabase.from("profiles").select("id,display_name,avatar_path").in("id", senderIds);
+  if (error) throw error;
+  const profiles = new Map((senders ?? []).map((sender) => [sender.id, sender]));
+  messages.forEach((message) => {
+    const row = element("article", `message-row${message.sender_id === currentUser.id ? " is-mine" : ""}`);
+    const sender = profiles.get(message.sender_id);
+    const avatar = element("span", "message-avatar");
+    showAvatar(avatar, sender?.avatar_path, sender?.display_name || "");
+    row.append(avatar);
+    const bubble = element("div", "message-bubble");
+    const meta = element("div", "message-meta");
+    meta.append(element("strong", "", message.sender_id === currentUser.id ? "Vous" : sender?.display_name || "Membre"));
+    const date = new Date(message.created_at);
+    meta.append(element("time", "", Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(date)));
+    bubble.append(meta);
+    bubble.append(element("p", "", message.body));
+    row.append(bubble);
+    list.append(row);
+  });
+  if (stayAtBottom) list.scrollTop = list.scrollHeight;
+}
+
+async function sendMessage(event) {
+  event.preventDefault();
+  const bodyInput = root.querySelector("#message-body");
+  const body = bodyInput.value.trim();
+  if (!body) return;
+  if (chatMode === "private" && !selectedFriendId) {
+    setStatus(root.querySelector("#community-status"), "Choisissez un ami avant d'envoyer un message privé.", true);
+    return;
+  }
+
+  const submit = root.querySelector("#message-form button");
+  submit.disabled = true;
+  const { error } = await supabase.from("messages").insert({
+    sender_id: currentUser.id,
+    recipient_id: chatMode === "private" ? selectedFriendId : null,
+    body,
+  });
+  submit.disabled = false;
+  if (error) {
+    setStatus(root.querySelector("#community-status"), `Le message n'a pas été envoyé : ${error.message}`, true);
+    return;
+  }
+  bodyInput.value = "";
+  setStatus(root.querySelector("#community-status"), "");
+  await loadMessages();
+}
+
+async function initializeCommunity() {
+  root.querySelector("#member-search-form").addEventListener("submit", searchMembers);
+  root.querySelector("#message-form").addEventListener("submit", sendMessage);
+  root.querySelector("#refresh-chat").addEventListener("click", loadMessages);
+  root.querySelectorAll("[data-chat-mode]").forEach((button) => {
+    button.addEventListener("click", () => setChatMode(button.dataset.chatMode));
+  });
+  root.querySelector("#chat-friend").addEventListener("change", (event) => {
+    selectedFriendId = event.currentTarget.value;
+    void loadMessages();
+  });
+  try {
+    await loadFriendships();
+    renderFriendships();
+    populateChatFriends();
+    await loadMessages();
+    await pollIncomingMessages(true);
+    refreshTimer = window.setInterval(() => {
+      void loadMessages();
+      void pollIncomingMessages();
+    }, 6000);
+    window.addEventListener("pagehide", () => window.clearInterval(refreshTimer), { once: true });
+  } catch (error) {
+    setStatus(root.querySelector("#community-status"), `Impossible de charger la communauté : ${error.message}`, true);
+  }
+}
+
+function renderPlatformPicker() {
+  const picker = root.querySelector("#network-picker");
+  platforms.forEach((platform) => {
+    const button = element("button", `network-choice${platform.id === selectedPlatform ? " is-selected" : ""}`);
+    button.type = "button";
+    button.setAttribute("aria-pressed", String(platform.id === selectedPlatform));
+    button.dataset.platform = platform.id;
+    button.append(renderPlatformMark(platform));
+    button.append(element("span", "", platform.label));
+    button.addEventListener("click", () => {
+      selectedPlatform = platform.id;
+      picker.querySelectorAll(".network-choice").forEach((choice) => {
+        const active = choice.dataset.platform === selectedPlatform;
+        choice.classList.toggle("is-selected", active);
+        choice.setAttribute("aria-pressed", String(active));
+      });
+    });
+    picker.append(button);
+  });
+}
+
+async function initializeAdmin() {
+  renderPlatformPicker();
+  const form = root.querySelector("#offer-form");
+  const status = root.querySelector("#admin-status");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setStatus(status, "");
+    const link = safeHttpUrl(root.querySelector("#offer-link").value.trim());
+    if (!link) {
+      setStatus(status, "Saisissez une adresse Web commençant par http:// ou https://.", true);
+      return;
+    }
+
+    const button = form.querySelector('button[type="submit"]');
+    const title = root.querySelector("#offer-title").value.trim();
+    const description = root.querySelector("#offer-description").value.trim();
+    if (title.length < 3 || description.length < 10) {
+      setStatus(status, "Ajoutez un titre d'au moins 3 caractères et une description d'au moins 10 caractères.", true);
+      return;
+    }
+    button.disabled = true;
+    const { error } = await supabase.from("offers").insert({
+      title,
+      description,
+      platform: selectedPlatform,
+      link,
+      created_by: currentUser.id,
+    });
+    button.disabled = false;
+    if (error) {
+      setStatus(status, `L'offre n'a pas été publiée : ${error.message}`, true);
+      return;
+    }
+    form.reset();
+    setStatus(status, "L'offre a été publiée et apparaît dans le tableau des opportunités.");
+    await loadAdminOffers();
+  });
+  await initializeSiteBranding();
+  await loadAdminOffers();
+}
+
+async function loadAdminOffers() {
+  const list = root.querySelector("#admin-offer-list");
+  const count = root.querySelector("#admin-offer-count");
+  const { data, error } = await supabase
+    .from("offers")
+    .select("id,title,platform,created_at")
+    .order("created_at", { ascending: false });
+  if (error) {
+    setStatus(currentPageStatus, `Impossible de charger les offres : ${error.message}`, true);
+    return;
+  }
+  count.textContent = String(data?.length ?? 0);
+  list.replaceChildren();
+  if (!data?.length) {
+    list.append(element("p", "muted-copy", "Aucune offre publiée pour le moment."));
+    return;
+  }
+
+  data.forEach((offer) => {
+    const row = element("article", "admin-offer-row");
+    const platform = platformFor(offer.platform);
+    const icon = element("span", "network-badge");
+    icon.append(renderPlatformMark(platform));
+    icon.append(element("span", "", platform.label));
+    const details = element("div", "admin-offer-details");
+    details.append(icon);
+    details.append(element("strong", "", offer.title));
+    row.append(details);
+    const remove = element("button", "icon-button delete-offer");
+    remove.append(createIcon("trash"));
+    remove.type = "button";
+    remove.setAttribute("aria-label", `Supprimer l’offre ${offer.title}`);
+    remove.addEventListener("click", async () => {
+      if (!window.confirm(`Supprimer « ${offer.title} » ?`)) return;
+      const { error: deleteError } = await supabase.from("offers").delete().eq("id", offer.id);
+      if (deleteError) {
+        setStatus(currentPageStatus, `L'offre n'a pas été supprimée : ${deleteError.message}`, true);
+        return;
+      }
+      await loadAdminOffers();
+    });
+    row.append(remove);
+    list.append(row);
+  });
+}
+
+async function initializeSettings() {
+  root.querySelector("#settings-email").textContent = currentUser.email ?? "Adresse non disponible";
+  root.querySelector("#settings-signout").addEventListener("click", signOut);
+  root.querySelector("#password-update-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const status = root.querySelector("#settings-status");
+    const password = root.querySelector("#new-password").value;
+    const confirmPassword = root.querySelector("#confirm-password").value;
+    if (password !== confirmPassword) {
+      setStatus(status, "Les deux mots de passe ne correspondent pas.", true);
+      return;
+    }
+
+    const button = event.currentTarget.querySelector('button[type="submit"]');
+    button.disabled = true;
+    const { error } = await supabase.auth.updateUser({ password });
+    button.disabled = false;
+    if (error) {
+      setStatus(status, `Le mot de passe n'a pas été modifié : ${error.message}`, true);
+      return;
+    }
+    event.currentTarget.reset();
+    setStatus(status, "Votre mot de passe a été modifié.");
+  });
+}
+
+async function start() {
+  if (!isSupabaseConfigured()) {
+    pageError("La connexion à Supabase n'est pas configurée. Vérifiez config.js avant d'ouvrir l'espace membre.");
+    return;
+  }
+  const { data, error } = await supabase.auth.getSession();
+  if (error) {
+    pageError(`Impossible de vérifier votre session : ${error.message}`);
+    return;
+  }
+  if (!data.session?.user) {
+    window.location.replace(pageUrl("index.html"));
+    return;
+  }
+
+  sessionStorage.removeItem("ofm-va-pending-signup-email");
+  currentUser = data.session.user;
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("id,display_name,avatar_path,role")
+    .eq("id", currentUser.id)
+    .maybeSingle();
+  if (profileError || !profile) {
+    pageError("Le schéma des profils et des pages membres n'est pas encore installé. Exécutez supabase-schema.sql dans le SQL Editor de votre projet Supabase.");
+    return;
+  }
+  currentProfile = profile;
+  if (page === "admin" && currentProfile.role !== "admin") {
+    window.location.replace(pageUrl("dashboard.html"));
+    return;
+  }
+
+  renderShell();
+  if (page !== "admin") {
+    const brandError = await loadSiteLogo(supabase, root);
+    if (brandError) setStatus(currentPageStatus, `Impossible de charger le logo du site : ${brandError.message}`, true);
+  }
+  if (page === "offers") await initializeOffers();
+  if (page === "profile") await initializeProfile();
+  if (page === "community") await initializeCommunity();
+  if (page === "settings") await initializeSettings();
+  if (page === "admin") await initializeAdmin();
+}
+
+start().catch((error) => {
+  pageError(`L'espace membre n'a pas pu démarrer : ${error instanceof Error ? error.message : "erreur inconnue"}`);
+});

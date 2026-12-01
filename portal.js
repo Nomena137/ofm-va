@@ -89,31 +89,37 @@ const pageMarkup = {
   `,
   community: `
     <section class="community-layout">
-      <div class="community-side">
-        <section class="panel member-panel">
-          <div class="panel-heading compact-heading"><div><h2>Trouver des VAs</h2><p>Recherchez par nom affiché.</p></div></div>
-          <form id="member-search-form" class="member-search"><input id="member-search" type="search" placeholder="Nom d'un membre" autocomplete="off" aria-label="Rechercher un membre"><button class="icon-button" type="submit" aria-label="Rechercher">${iconMarkup("search")}</button></form>
-          <div class="member-results" id="member-results"><p class="muted-copy">Les résultats apparaîtront ici.</p></div>
+      <aside class="community-side" aria-label="Discussions et contacts">
+        <section class="panel conversation-panel">
+          <div class="conversation-heading"><div><h2>Discussions</h2><p>Vos échanges et contacts.</p></div></div>
+          <nav class="conversation-list" aria-label="Conversations">
+            <button class="conversation-item is-active" type="button" data-chat-mode="public" aria-pressed="true">
+              <span class="conversation-avatar is-public" aria-hidden="true">${iconMarkup("users")}</span>
+              <span class="conversation-copy"><strong>Salon public</strong><small>La communauté</small></span>
+              <span class="chat-unread" data-chat-unread="public" hidden></span>
+            </button>
+          </nav>
+          <div class="conversation-section-heading"><h3>Contacts</h3><span class="chat-unread" data-chat-unread="private" hidden></span><span class="count-pill" id="friend-count">0</span></div>
+          <div class="friend-list" id="friend-list"><p class="muted-copy">Chargement des contacts…</p></div>
+          <details class="member-discovery">
+            <summary><span class="discovery-icon">${iconMarkup("search")}</span> Trouver des VAs</summary>
+            <form id="member-search-form" class="member-search"><input id="member-search" type="search" placeholder="Nom d'un membre" autocomplete="off" aria-label="Rechercher un membre"><button class="icon-button" type="submit" aria-label="Rechercher">${iconMarkup("search")}</button></form>
+            <div class="member-results" id="member-results"><p class="muted-copy">Les résultats apparaîtront ici.</p></div>
+          </details>
         </section>
-        <section class="panel friends-panel">
-          <div class="panel-heading compact-heading"><div><h2>Mes connexions</h2><p>Demandes et amis acceptés.</p></div><span class="count-pill" id="friend-count">0</span></div>
-          <div class="friend-list" id="friend-list"><p class="muted-copy">Chargement des connexions…</p></div>
-        </section>
-      </div>
+      </aside>
       <section class="panel chat-panel">
         <div class="chat-heading">
-          <div><h2 id="chat-title">Salon public</h2></div>
+          <div class="chat-heading-identity">
+            <span class="chat-heading-avatar is-public" id="chat-heading-avatar" aria-hidden="true">${iconMarkup("users")}</span>
+            <div class="chat-heading-copy">
+              <h2 id="chat-title">Salon public</h2>
+              <p class="chat-privacy" id="chat-privacy">Salon visible par les membres connectés. Mentionnez quelqu’un avec @nom affiché.</p>
+            </div>
+          </div>
           <button class="icon-button" id="refresh-chat" type="button" aria-label="Actualiser les messages">${iconMarkup("refresh")}</button>
         </div>
-        <div class="chat-switch" role="group" aria-label="Type de discussion">
-          <button class="chat-mode is-active" type="button" data-chat-mode="public" aria-pressed="true">Public<span class="chat-unread" data-chat-unread="public" hidden></span></button>
-          <button class="chat-mode" type="button" data-chat-mode="private" aria-pressed="false">Privé<span class="chat-unread" data-chat-unread="private" hidden></span></button>
-        </div>
         <div class="chat-notices" id="chat-notices" aria-live="polite" aria-relevant="additions text"></div>
-        <label class="chat-friend-select" id="chat-friend-wrap" hidden for="chat-friend">
-          <span>Discussion avec</span><select id="chat-friend"><option value="">Choisir un ami</option></select>
-        </label>
-        <p class="chat-privacy" id="chat-privacy">Salon visible par les membres connectés. Mentionnez quelqu’un avec @nom affiché.</p>
         <div class="message-list" id="message-list" aria-live="polite"><p class="muted-copy">Chargement des messages…</p></div>
         <form class="message-form" id="message-form">
           <div class="message-compose-main">
@@ -919,17 +925,40 @@ function renderFriendships() {
   const list = root.querySelector("#friend-list");
   const accepted = friendshipRows.filter((row) => row.status === "accepted");
   root.querySelector("#friend-count").textContent = String(accepted.length);
+  if (chatMode === "private" && !accepted.some((row) => row.user_a === selectedFriendId || row.user_b === selectedFriendId)) {
+    selectedFriendId = "";
+    chatMode = "public";
+    updateChatHeading();
+  }
   list.replaceChildren();
 
-  if (friendshipRows.length === 0) {
-    list.append(element("p", "muted-copy", "Vous n'avez pas encore de connexion. Recherchez un membre pour envoyer une demande."));
+  if (accepted.length === 0 && friendshipRows.length === 0) {
+    list.append(element("p", "muted-copy", "Aucun contact pour le moment. Recherchez des VAs pour démarrer une discussion."));
+    syncConversationSelection();
     return;
   }
 
   friendshipRows.forEach((row) => {
     const otherId = row.user_a === currentUser.id ? row.user_b : row.user_a;
     const member = profileById.get(otherId) ?? { id: otherId, display_name: "Membre OFM VA" };
+    if (row.status === "accepted") {
+      const conversation = element("button", "conversation-item conversation-friend");
+      conversation.type = "button";
+      conversation.dataset.chatFriendId = otherId;
+      conversation.setAttribute("aria-pressed", "false");
+      const avatar = element("span", "conversation-avatar");
+      showAvatar(avatar, member.avatar_path, member.display_name || "");
+      const copy = element("span", "conversation-copy");
+      copy.append(element("strong", "", member.display_name || "Membre OFM VA"));
+      copy.append(element("small", "", "Discussion privée"));
+      conversation.append(avatar, copy);
+      conversation.addEventListener("click", () => openPrivateChat(otherId));
+      list.append(conversation);
+      return;
+    }
+
     const card = memberCard(member, row);
+    card.classList.add("friend-request");
     if (row.status === "pending" && row.requested_by !== currentUser.id) {
       const decline = element("button", "text-button decline-button", "Refuser");
       decline.type = "button";
@@ -938,6 +967,7 @@ function renderFriendships() {
     }
     list.append(card);
   });
+  syncConversationSelection();
 }
 
 async function sendFriendRequest(memberId, button) {
@@ -991,7 +1021,6 @@ async function refreshFriendships() {
   try {
     await loadFriendships();
     renderFriendships();
-    populateChatFriends();
   } catch (error) {
     setStatus(root.querySelector("#community-status"), `Impossible de charger les connexions : ${error.message}`, true);
   }
@@ -1026,47 +1055,49 @@ async function searchMembers(event) {
   data.forEach((member) => results.append(memberCard(member, getFriendship(member.id))));
 }
 
-function populateChatFriends() {
-  const select = root.querySelector("#chat-friend");
-  if (!select) return;
-  const accepted = friendshipRows.filter((row) => row.status === "accepted");
-  const priorSelection = selectedFriendId;
-  select.replaceChildren(new Option("Choisir un ami", ""));
-  accepted.forEach((row) => {
-    const otherId = row.user_a === currentUser.id ? row.user_b : row.user_a;
-    const profile = profileById.get(otherId);
-    if (profile) select.add(new Option(profile.display_name || "Membre OFM VA", otherId));
-  });
-  if (accepted.some((row) => row.user_a === priorSelection || row.user_b === priorSelection)) {
-    select.value = priorSelection;
-  } else if (select.options.length > 1) {
-    select.selectedIndex = 1;
-    selectedFriendId = select.value;
-  }
-}
-
 function openPrivateChat(friendId) {
   if (messageSendPending || editingMessageId) return;
   selectedFriendId = friendId;
   setChatMode("private");
-  const select = root.querySelector("#chat-friend");
-  if (select) select.value = friendId;
   root.querySelector("#chat-title").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-function setChatMode(nextMode) {
-  if (messageSendPending || editingMessageId) return;
-  chatMode = nextMode;
+function syncConversationSelection() {
   root.querySelectorAll("[data-chat-mode]").forEach((button) => {
     const active = button.dataset.chatMode === chatMode;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  root.querySelector("#chat-friend-wrap").hidden = chatMode !== "private";
-  root.querySelector("#chat-title").textContent = chatMode === "public" ? "Salon public" : "Message privé";
+  root.querySelectorAll("[data-chat-friend-id]").forEach((button) => {
+    const active = chatMode === "private" && button.dataset.chatFriendId === selectedFriendId;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function updateChatHeading() {
+  const profile = chatMode === "private" ? profileById.get(selectedFriendId) : null;
+  root.querySelector("#chat-title").textContent = chatMode === "public"
+    ? "Salon public"
+    : profile?.display_name || "Message privé";
   root.querySelector("#chat-privacy").textContent = chatMode === "public"
     ? "Salon visible par les membres connectés. Mentionnez quelqu’un avec @nom affiché."
-    : "Les messages privés sont réservés aux amis acceptés.";
+    : "Discussion privée avec un contact accepté.";
+  const avatar = root.querySelector("#chat-heading-avatar");
+  if (profile) {
+    avatar.classList.remove("is-public");
+    showAvatar(avatar, profile.avatar_path, profile.display_name || "");
+  } else {
+    avatar.className = "chat-heading-avatar is-public";
+    avatar.innerHTML = iconMarkup("users");
+  }
+}
+
+function setChatMode(nextMode) {
+  if (messageSendPending || editingMessageId) return;
+  chatMode = nextMode;
+  syncConversationSelection();
+  updateChatHeading();
   unreadMessages[nextMode] = 0;
   updateUnreadBadge(nextMode);
   void loadMessages();
@@ -1080,8 +1111,7 @@ function updateUnreadBadge(mode) {
 }
 
 function setChatNavigationDisabled(disabled) {
-  root.querySelector("#chat-friend").disabled = disabled;
-  root.querySelectorAll("[data-chat-mode]").forEach((button) => { button.disabled = disabled; });
+  root.querySelectorAll("[data-chat-mode], [data-chat-friend-id]").forEach((button) => { button.disabled = disabled; });
 }
 
 function isMentioned(messageBody) {
@@ -1498,14 +1528,9 @@ async function initializeCommunity() {
   root.querySelectorAll("[data-chat-mode]").forEach((button) => {
     button.addEventListener("click", () => setChatMode(button.dataset.chatMode));
   });
-  root.querySelector("#chat-friend").addEventListener("change", (event) => {
-    selectedFriendId = event.currentTarget.value;
-    void loadMessages();
-  });
   try {
     await loadFriendships();
     renderFriendships();
-    populateChatFriends();
     await loadMessages();
     await pollIncomingMessages(true);
     refreshTimer = window.setInterval(() => {

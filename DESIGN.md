@@ -27,6 +27,8 @@ Offer cards show the complete description, the selected network or role labels, 
 
 The community composer accepts image attachments with a local preview. Messages show compact owner-only edit and delete actions; private chat photos remain in private storage and are signed only for message participants.
 
+The community uses a two-pane messaging layout: the public room and accepted contacts stay in a compact conversation list beside the active thread. Member discovery and friend requests remain available in the sidebar; narrow screens stack the contact list above the conversation. Keep the existing dark navy surfaces and blue accent.
+
 ## Interaction
 
 Preserve the existing email/password flow, six-digit confirmation, Google and Discord sign-in, workspace navigation, and reduced-motion behavior. Blue consistently marks focus, selection, and primary action; red and amber continue to communicate errors and warnings. Keep profile presentation, location, and portfolio private; only the display name and profile photo appear in community lists.

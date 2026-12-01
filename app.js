@@ -17,7 +17,6 @@ const authCard = document.querySelector(".auth-card");
 const accountCard = document.querySelector("#account-card");
 const formTitle = document.querySelector("#form-title");
 const formDescription = document.querySelector("#form-description");
-const modeButtons = [loginTab, signupTab];
 
 let mode = "login";
 
@@ -85,15 +84,15 @@ async function showAccount(user) {
     .maybeSingle();
 
   if (error) {
-    showMessage(error.message, true);
-    return;
-  }
-  if (data?.full_name) {
+    accountCopy.textContent = "Votre connexion fonctionne, mais le profil n'a pas pu être chargé. Vérifiez la configuration Supabase et les règles d'accès.";
+  } else if (!data) {
+    accountCopy.textContent = "Votre connexion fonctionne, mais le profil est introuvable. Exécutez supabase.sql dans votre projet.";
+  } else if (data.full_name) {
     accountTitle.textContent = `Bonjour ${data.full_name}`;
   }
 }
 
-async function showAuth() {
+function showAuth() {
   accountCard.hidden = true;
   authCard.hidden = false;
   passwordInput.value = "";
@@ -135,18 +134,15 @@ form.addEventListener("submit", async (event) => {
       });
 
       if (error) throw error;
-      if (data.session && data.user) {
-        await showAccount(data.user);
-      } else {
-        showMessage("Votre compte a été créé. Consultez votre boîte e-mail pour confirmer votre adresse avant de vous connecter.");
+      if (!data.session) {
         setMode("login");
+        showMessage("Votre compte a été créé. Consultez votre boîte e-mail pour confirmer votre adresse avant de vous connecter.");
       }
       return;
     }
 
-    const { data, error } = await client.auth.signInWithPassword({ email, password });
+    const { error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    if (data.user) await showAccount(data.user);
   } catch (error) {
     showMessage(error instanceof Error ? error.message : "Une erreur est survenue. Veuillez réessayer.", true);
   } finally {
@@ -164,18 +160,11 @@ document.querySelector("#signout-button").addEventListener("click", async () => 
 });
 
 client.auth.onAuthStateChange((_event, session) => {
-  if (session?.user) {
-    void showAccount(session.user);
-  } else {
-    void showAuth();
-  }
+  window.setTimeout(() => {
+    if (session?.user) {
+      void showAccount(session.user);
+    } else {
+      showAuth();
+    }
+  }, 0);
 });
-
-if (isConfigured()) {
-  const { data: { session }, error } = await client.auth.getSession();
-  if (error) {
-    showMessage("Impossible de vérifier votre session. Rechargez la page pour réessayer.", true);
-  } else if (session?.user) {
-    await showAccount(session.user);
-  }
-}

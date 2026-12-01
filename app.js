@@ -10,6 +10,10 @@ const fullNameInput = document.querySelector("#full-name");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const passwordHint = document.querySelector("#password-hint");
+const passwordStrength = document.querySelector("#password-strength");
+const passwordStrengthLabel = document.querySelector("#password-strength-label");
+const passwordStrengthMeter = document.querySelector("#password-strength-meter");
+const passwordStrengthSegments = [...document.querySelectorAll(".strength-segment")];
 const submitButton = document.querySelector("#submit-button");
 const submitLabel = document.querySelector("#submit-label");
 const formMessage = document.querySelector("#form-message");
@@ -22,6 +26,46 @@ let mode = "login";
 
 document.querySelector("#year").textContent = String(new Date().getFullYear());
 
+function updatePasswordStrength() {
+  const password = passwordInput.value;
+  const checks = [
+    /\p{Ll}/u.test(password) && /\p{Lu}/u.test(password),
+    /\p{N}/u.test(password),
+    /[^\p{L}\p{N}\s]/u.test(password),
+  ];
+  const lengthScore = password.length >= 12 ? 2 : password.length >= 4 ? 1 : 0;
+  const score = Math.min(lengthScore + checks.filter(Boolean).length, password.length >= 8 ? 5 : 2);
+
+  let label = "Saisissez un mot de passe";
+  let level = "empty";
+  if (password.length > 0 && password.length < 8) {
+    label = "Trop court";
+    level = "weak";
+  } else if (password.length >= 8) {
+    if (score >= 5) {
+      label = "Fort";
+      level = "strong";
+    } else if (score === 4) {
+      label = "Bon";
+      level = "good";
+    } else if (score === 3) {
+      label = "Moyen";
+      level = "medium";
+    } else {
+      label = "Faible";
+      level = "weak";
+    }
+  }
+
+  passwordStrength.dataset.strength = level;
+  passwordStrengthLabel.textContent = label;
+  passwordStrengthMeter.setAttribute("aria-valuenow", String(score));
+  passwordStrengthMeter.setAttribute("aria-valuetext", label);
+  passwordStrengthSegments.forEach((segment, index) => {
+    segment.classList.toggle("is-filled", index < score);
+  });
+}
+
 function setMode(nextMode) {
   mode = nextMode;
   const isSignup = mode === "signup";
@@ -29,6 +73,13 @@ function setMode(nextMode) {
   fullNameInput.required = isSignup;
   passwordInput.autocomplete = isSignup ? "new-password" : "current-password";
   passwordHint.hidden = !isSignup;
+  passwordStrength.hidden = !isSignup;
+  if (isSignup) {
+    passwordInput.setAttribute("aria-describedby", "password-hint password-strength-label password-strength-guidance");
+  } else {
+    passwordInput.removeAttribute("aria-describedby");
+  }
+  updatePasswordStrength();
   loginTab.classList.toggle("is-active", !isSignup);
   signupTab.classList.toggle("is-active", isSignup);
   loginTab.setAttribute("aria-selected", String(!isSignup));
@@ -89,6 +140,7 @@ function showAuth() {
 
 loginTab.addEventListener("click", () => setMode("login"));
 signupTab.addEventListener("click", () => setMode("signup"));
+passwordInput.addEventListener("input", updatePasswordStrength);
 
 document.querySelector("#password-toggle").addEventListener("click", (event) => {
   const button = event.currentTarget;

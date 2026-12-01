@@ -70,6 +70,20 @@
                 <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8" required>
                 <button class="password-toggle" id="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button>
               </div>
+              <div class="password-strength" id="password-strength" hidden>
+                <div class="strength-meta">
+                  <span class="strength-title">Force du mot de passe</span>
+                  <span class="strength-status" id="password-strength-label" aria-live="polite">Saisissez un mot de passe</span>
+                </div>
+                <div class="strength-meter" id="password-strength-meter" role="meter" aria-label="Force du mot de passe" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Saisissez un mot de passe">
+                  <span class="strength-segment" aria-hidden="true"></span>
+                  <span class="strength-segment" aria-hidden="true"></span>
+                  <span class="strength-segment" aria-hidden="true"></span>
+                  <span class="strength-segment" aria-hidden="true"></span>
+                  <span class="strength-segment" aria-hidden="true"></span>
+                </div>
+                <p class="strength-guidance" id="password-strength-guidance">Un mot de passe fort est recommandé : 12 caractères ou plus, avec majuscules, minuscules, un chiffre et un symbole.</p>
+              </div>
             </div>
             <p id="form-message" class="form-message" role="status" aria-live="polite" hidden></p>
             <button class="submit-button" id="submit-button" type="submit">

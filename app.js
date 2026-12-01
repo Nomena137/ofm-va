@@ -220,7 +220,7 @@ async function verifySignupCode(event) {
     const { error } = await supabase.auth.verifyOtp({
       email: pendingConfirmationEmail,
       token,
-      type: "email",
+      type: "signup",
     });
     if (error) throw error;
 
@@ -228,7 +228,11 @@ async function verifySignupCode(event) {
     pendingConfirmationEmail = "";
     redirectToDashboard();
   } catch (error) {
-    showMessage(confirmationMessage, error instanceof Error ? error.message : "Le code n'a pas pu être vérifié. Réessayez.", true);
+    const detail = error instanceof Error ? error.message : "";
+    const message = /token has expired or is invalid/i.test(detail)
+      ? "Ce code est invalide ou expiré. Utilisez le code du dernier e-mail reçu ou renvoyez-en un nouveau."
+      : detail || "Le code n'a pas pu être vérifié. Réessayez.";
+    showMessage(confirmationMessage, message, true);
   } finally {
     verifyCodeButton.disabled = false;
     verifyCodeLabel.textContent = "Confirmer le code";

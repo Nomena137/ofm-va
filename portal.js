@@ -1200,17 +1200,37 @@ async function loadMessages() {
 
   messageRequestPending = true;
   try {
-    let query = supabase.from("messages").select("id,sender_id,recipient_id,body,image_path,created_at");
+    const columns = "id,sender_id,recipient_id,body,image_path,created_at";
     if (chatMode === "public") {
-      query = query.is("recipient_id", null);
-    } else {
-      query = query.or(
-        `and(sender_id.eq.${currentUser.id},recipient_id.eq.${selectedFriendId}),and(sender_id.eq.${selectedFriendId},recipient_id.eq.${currentUser.id})`,
-      );
+      const { data, error } = await supabase
+        .from("messages")
+        .select(columns)
+        .is("recipient_id", null)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      await renderMessages((data ?? []).reverse());
+      return;
     }
-    const { data, error } = await query.order("created_at", { ascending: false }).limit(100);
-    if (error) throw error;
-    await renderMessages((data ?? []).reverse());
+
+    const [sentResult, receivedResult] = await Promise.all([
+      supabase.from("messages").select(columns)
+        .eq("sender_id", currentUser.id)
+        .eq("recipient_id", selectedFriendId)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase.from("messages").select(columns)
+        .eq("sender_id", selectedFriendId)
+        .eq("recipient_id", currentUser.id)
+        .order("created_at", { ascending: false })
+        .limit(100),
+    ]);
+    if (sentResult.error) throw sentResult.error;
+    if (receivedResult.error) throw receivedResult.error;
+    const messages = [...(sentResult.data ?? []), ...(receivedResult.data ?? [])]
+      .sort((left, right) => left.created_at.localeCompare(right.created_at))
+      .slice(-100);
+    await renderMessages(messages);
   } catch (error) {
     setStatus(root.querySelector("#community-status"), `Impossible de charger les messages : ${error.message}`, true);
   } finally {

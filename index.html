@@ -3,120 +3,146 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f5f5f2">
-    <meta name="description" content="Votre espace personnel OFM VA, simple et sécurisé.">
-    <title>OFM VA — Votre espace</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#0b100e">
+    <meta name="description" content="Rejoignez le réseau OFM VA pour découvrir des opportunités et échanger avec d'autres assistants virtuels.">
+    <title>Connexion — OFM VA</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./app.js"></script>
   </head>
-  <body>
-    <main class="page-shell">
-      <header class="topbar">
-        <a class="brand" href="./" aria-label="OFM VA, accueil">
-          <span class="brand-mark" aria-hidden="true">O</span>
-          <span>OFM <span class="brand-light">VA</span></span>
+  <body class="auth-page">
+    <!--
+      THESIS: Make curated work opportunities and a VA community feel like one useful workspace, not a generic login template.
+      OWN-WORLD: Original graphite console surfaces, clear green action states, quiet borders, compact system typography, and a text-only OFM VA wordmark.
+      STORY: VAs sign in to find filtered social-network offers and connect; the owner alone publishes offers.
+      FIRST VIEWPORT: A concise product explanation sits left of the account flow; the right panel holds sign-in, email signup, OAuth, or the verification code.
+      FORM: Operate; a user-pinned Supabase-inspired dark product interface, with original composition and no borrowed Supabase branding.
+    -->
+    <main class="auth-shell">
+      <section class="auth-story" aria-labelledby="story-title">
+        <a class="wordmark" href="./index.html" aria-label="OFM VA, accueil">
+          <span class="wordmark-symbol" aria-hidden="true">O</span>
+          <span>OFM <span class="wordmark-muted">VA</span></span>
         </a>
-        <span class="topbar-note"><span class="status-dot"></span> Un espace pensé pour vous</span>
-      </header>
-
-      <section class="layout" aria-labelledby="welcome-title">
-        <div class="intro">
-          <div class="eyebrow"><span class="eyebrow-line"></span> VOTRE ESPACE PERSONNEL</div>
-          <h1 id="welcome-title">Tout commence<br>par <span>vous.</span></h1>
-          <p class="intro-copy">Retrouvez votre espace en toute simplicité. Connectez-vous ou créez votre compte pour commencer.</p>
-          <div class="trust-note">
-            <span class="lock-icon" aria-hidden="true">⌑</span>
-            <span>Vos informations restent privées et protégées.</span>
+        <div class="story-content">
+          <div class="network-scene" aria-hidden="true">
+            <span class="scene-ring ring-a"></span>
+            <span class="scene-ring ring-b"></span>
+            <span class="scene-node node-instagram">◎</span>
+            <span class="scene-node node-video">▶</span>
+            <span class="scene-node node-network">in</span>
+            <span class="scene-core">VA</span>
+            <span class="scene-link link-a"></span>
+            <span class="scene-link link-b"></span>
+            <span class="scene-link link-c"></span>
           </div>
-          <div class="decorative-orbit" aria-hidden="true">
-            <div class="orbit orbit-one"></div>
-            <div class="orbit orbit-two"></div>
-            <div class="orbit-core"><span>O</span></div>
-            <span class="orbit-spark spark-one"></span>
-            <span class="orbit-spark spark-two"></span>
+          <h1 id="story-title">Les bonnes opportunités ne sont jamais au même endroit.</h1>
+          <p class="story-copy">Retrouvez les offres publiées par OFM VA, filtrez par réseau et échangez avec une communauté d'assistants virtuels.</p>
+          <div class="story-points">
+            <span><span class="point-check">✓</span> Offres sélectionnées par l'administrateur</span>
+            <span><span class="point-check">✓</span> Profil et discussions dans un même espace</span>
           </div>
         </div>
-
-        <section class="auth-card" aria-label="Accès à votre compte">
-          <div class="card-heading">
-            <span class="card-kicker">BIENVENUE</span>
-            <h2 id="form-title">Ravi de vous revoir</h2>
-            <p id="form-description">Connectez-vous pour accéder à votre espace.</p>
-          </div>
-
-          <div class="mode-switch" role="tablist" aria-label="Type d'accès">
-            <button class="mode-button is-active" id="login-tab" type="button" role="tab" aria-selected="true">Connexion</button>
-            <button class="mode-button" id="signup-tab" type="button" role="tab" aria-selected="false">Inscription</button>
-          </div>
-
-          <form id="auth-form">
-            <div class="field" id="name-field" hidden>
-              <label for="full-name">Nom complet</label>
-              <input id="full-name" name="name" type="text" autocomplete="name" placeholder="Votre nom" maxlength="80">
-            </div>
-            <div class="field">
-              <label for="email">Adresse e-mail</label>
-              <input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required>
-            </div>
-            <div class="field">
-              <div class="label-row">
-                <label for="password">Mot de passe</label>
-                <span class="field-hint" id="password-hint">8 caractères minimum</span>
-              </div>
-              <div class="password-wrap">
-                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8" required>
-                <button class="password-toggle" id="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button>
-              </div>
-              <div class="password-strength" id="password-strength" hidden>
-                <div class="strength-meta">
-                  <span class="strength-title">Force du mot de passe</span>
-                  <span class="strength-status" id="password-strength-label" aria-live="polite">Saisissez un mot de passe</span>
-                </div>
-                <div class="strength-meter" id="password-strength-meter" role="meter" aria-label="Force du mot de passe" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Saisissez un mot de passe">
-                  <span class="strength-segment" aria-hidden="true"></span>
-                  <span class="strength-segment" aria-hidden="true"></span>
-                  <span class="strength-segment" aria-hidden="true"></span>
-                  <span class="strength-segment" aria-hidden="true"></span>
-                  <span class="strength-segment" aria-hidden="true"></span>
-                </div>
-                <p class="strength-guidance" id="password-strength-guidance">Un mot de passe fort est recommandé : 12 caractères ou plus, avec majuscules, minuscules, un chiffre et un symbole.</p>
-              </div>
-            </div>
-            <p id="form-message" class="form-message" role="status" aria-live="polite" hidden></p>
-            <button class="submit-button" id="submit-button" type="submit">
-              <span id="submit-label">Se connecter</span>
-              <span class="button-arrow" aria-hidden="true">↗</span>
-            </button>
-          </form>
-
-          <div class="card-footer">
-            <span class="footer-rule"></span>
-            <span>Accès sécurisé</span>
-            <span class="footer-rule"></span>
-          </div>
-          <p class="privacy-copy">En continuant, vous acceptez que vos informations de compte soient utilisées pour vous donner accès à votre espace.</p>
-        </section>
-
-        <section class="account-card" id="account-card" aria-live="polite" hidden>
-          <div class="account-icon" aria-hidden="true">✓</div>
-          <span class="card-kicker">ESPACE PERSONNEL</span>
-          <h2 id="account-title">Vous êtes connecté</h2>
-          <p class="account-email" id="account-email"></p>
-          <p class="account-copy" id="account-copy">Votre compte est prêt. Vous pouvez vous déconnecter à tout moment.</p>
-          <button class="submit-button secondary-button" id="signout-button" type="button">
-            <span>Se déconnecter</span>
-            <span class="button-arrow" aria-hidden="true">↗</span>
-          </button>
-        </section>
+        <p class="story-footer">Un espace construit pour les assistants virtuels.</p>
       </section>
 
-      <footer class="page-footer">
-        <span>© <span id="year"></span> OFM VA</span>
-        <span class="footer-secure"><span class="status-dot"></span> Connexion sécurisée</span>
-      </footer>
+      <section class="auth-main" aria-label="Accès à votre compte">
+        <div class="auth-card">
+          <div class="auth-card-top">
+            <span class="auth-online"><span></span> Accès sécurisé</span>
+          </div>
+
+          <div id="auth-panel">
+            <div class="auth-heading">
+              <h2 id="form-title">Connectez-vous à OFM VA</h2>
+              <p id="form-description">Retrouvez les offres et votre communauté.</p>
+            </div>
+
+            <div class="mode-switch" role="group" aria-label="Type d'accès">
+              <button class="mode-button is-active" id="login-tab" type="button" aria-pressed="true">Connexion</button>
+              <button class="mode-button" id="signup-tab" type="button" aria-pressed="false">Créer un compte</button>
+            </div>
+
+            <div class="oauth-stack" aria-label="Se connecter avec un fournisseur">
+              <button class="oauth-button" id="google-button" type="button">
+                <span class="provider-mark google-mark" aria-hidden="true">G</span>
+                <span>Continuer avec Google</span>
+              </button>
+              <button class="oauth-button" id="discord-button" type="button">
+                <span class="provider-mark discord-mark" aria-hidden="true">D</span>
+                <span>Continuer avec Discord</span>
+              </button>
+            </div>
+
+            <div class="auth-divider"><span>ou avec votre e-mail</span></div>
+
+            <form id="auth-form">
+              <div class="field" id="name-field" hidden>
+                <label for="full-name">Nom affiché</label>
+                <input id="full-name" name="name" type="text" autocomplete="name" placeholder="Comment vous appeler ?" maxlength="80">
+              </div>
+              <div class="field">
+                <label for="email">Adresse e-mail</label>
+                <input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required>
+              </div>
+              <div class="field">
+                <div class="label-row">
+                  <label for="password">Mot de passe</label>
+                  <span class="field-hint" id="password-hint">8 caractères minimum</span>
+                </div>
+                <div class="password-wrap">
+                  <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8" required>
+                  <button class="password-toggle" id="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button>
+                </div>
+                <div class="password-strength" id="password-strength" hidden>
+                  <div class="strength-meta">
+                    <span class="strength-title">Force du mot de passe</span>
+                    <span class="strength-status" id="password-strength-label" aria-live="polite">Saisissez un mot de passe</span>
+                  </div>
+                  <div class="strength-meter" id="password-strength-meter" role="meter" aria-label="Force du mot de passe" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-valuetext="Saisissez un mot de passe">
+                    <span class="strength-segment" aria-hidden="true"></span>
+                    <span class="strength-segment" aria-hidden="true"></span>
+                    <span class="strength-segment" aria-hidden="true"></span>
+                    <span class="strength-segment" aria-hidden="true"></span>
+                    <span class="strength-segment" aria-hidden="true"></span>
+                  </div>
+                  <p class="strength-guidance" id="password-strength-guidance">Un mot de passe fort est recommandé : 12 caractères ou plus, avec majuscules, minuscules, un chiffre et un symbole.</p>
+                </div>
+              </div>
+              <p id="form-message" class="form-message" role="status" aria-live="polite" hidden></p>
+              <button class="submit-button" id="submit-button" type="submit">
+                <span id="submit-label">Se connecter</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </form>
+            <p class="auth-footnote">En créant un compte, vous acceptez de recevoir un code de vérification à votre adresse e-mail.</p>
+          </div>
+
+          <div id="verification-panel" hidden>
+            <div class="auth-heading">
+              <h2>Vérifiez votre e-mail</h2>
+              <p id="verification-copy">Saisissez le code à 6 chiffres envoyé à votre adresse e-mail.</p>
+            </div>
+            <form id="verification-form">
+              <div class="field">
+                <label for="verification-code">Code de vérification</label>
+                <input id="verification-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
+              </div>
+              <p id="verification-message" class="form-message" role="status" aria-live="polite" hidden></p>
+              <button class="submit-button" id="verify-button" type="submit">
+                <span>Activer mon compte</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </form>
+            <div class="verification-actions">
+              <button class="text-button" id="resend-code" type="button">Renvoyer le code</button>
+              <button class="text-button" id="change-email" type="button">Changer d’adresse</button>
+            </div>
+            <p class="auth-footnote">Le code expire après un délai défini dans les paramètres d’authentification.</p>
+          </div>
+        </div>
+        <p class="auth-legal">OFM VA <span>·</span> Votre compte, vos échanges, vos opportunités.</p>
+      </section>
     </main>
   </body>
 </html>

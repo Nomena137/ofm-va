@@ -13,6 +13,22 @@ const platforms = [
   { id: "telegram", label: "Telegram", icon: "assets/brands/telegram.svg" },
 ];
 
+function iconMarkup(name, className = "ui-icon") {
+  return `<svg class="${className}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="./assets/ui-icons.svg#${name}"></use></svg>`;
+}
+
+function createIcon(name, className = "ui-icon") {
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("class", className);
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `./assets/ui-icons.svg#${name}`);
+  icon.append(use);
+  return icon;
+}
+
 const pageInfo = {
   offers: { title: "Opportunités", subtitle: "Des offres sélectionnées pour les assistants virtuels." },
   profile: { title: "Mon profil", subtitle: "Présentez-vous à la communauté OFM VA." },
@@ -25,10 +41,10 @@ const pageMarkup = {
   offers: `
     <section class="page-heading-row">
       <div><h2>Offres d'emploi</h2><p>Filtrez les opportunités par réseau social.</p></div>
-      <a class="button button-primary admin-only" id="admin-publish-link" href="./admin.html" hidden>Publier une offre <span aria-hidden="true">↗</span></a>
+      <a class="button button-primary admin-only" id="admin-publish-link" href="./admin.html" hidden>Publier une offre <span class="button-icon">${iconMarkup("arrow-right")}</span></a>
     </section>
     <section class="panel offer-toolbar" aria-label="Rechercher et filtrer les offres">
-      <label class="search-field"><span aria-hidden="true">⌕</span><input id="offer-search" type="search" placeholder="Rechercher une offre..." autocomplete="off"></label>
+      <label class="search-field"><span class="search-field-icon">${iconMarkup("search")}</span><input id="offer-search" type="search" placeholder="Rechercher une offre..." autocomplete="off"></label>
       <div class="platform-filters" id="platform-filters" aria-label="Filtrer par réseau"></div>
     </section>
     <div class="list-heading"><span id="offer-count">Chargement des offres…</span><span class="live-note"><i></i> Actualisé à l'ouverture</span></div>
@@ -36,12 +52,12 @@ const pageMarkup = {
   `,
   profile: `
     <section class="panel profile-panel">
-      <div class="panel-heading"><div><h2>Votre profil public</h2><p>Les membres connectés peuvent voir votre nom et votre présentation.</p></div><span class="panel-icon" aria-hidden="true">◎</span></div>
+      <div class="panel-heading"><div><h2>Votre profil public</h2><p>Les membres connectés peuvent voir votre nom et votre présentation.</p></div><span class="panel-icon">${iconMarkup("user")}</span></div>
       <form id="profile-form" class="stack-form">
         <div class="field"><label for="profile-name">Nom affiché</label><input id="profile-name" type="text" maxlength="80" autocomplete="name" required></div>
         <div class="field"><label for="profile-bio">À propos</label><textarea id="profile-bio" maxlength="300" rows="4" placeholder="Présentez brièvement votre activité de VA."></textarea><span class="field-hint">300 caractères maximum</span></div>
         <p class="page-status" id="profile-status" role="status" aria-live="polite" hidden></p>
-        <button class="button button-primary button-fit" type="submit">Enregistrer le profil <span aria-hidden="true">↗</span></button>
+        <button class="button button-primary button-fit" type="submit">Enregistrer le profil <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
       </form>
     </section>
     <section class="quiet-note"><span class="note-mark">i</span><p>Votre adresse e-mail n'est pas affichée dans le répertoire des membres.</p></section>
@@ -51,7 +67,7 @@ const pageMarkup = {
       <div class="community-side">
         <section class="panel member-panel">
           <div class="panel-heading compact-heading"><div><h2>Trouver des VAs</h2><p>Recherchez par nom affiché.</p></div></div>
-          <form id="member-search-form" class="member-search"><input id="member-search" type="search" placeholder="Nom d'un membre" autocomplete="off" aria-label="Rechercher un membre"><button class="icon-button" type="submit" aria-label="Rechercher">⌕</button></form>
+          <form id="member-search-form" class="member-search"><input id="member-search" type="search" placeholder="Nom d'un membre" autocomplete="off" aria-label="Rechercher un membre"><button class="icon-button" type="submit" aria-label="Rechercher">${iconMarkup("search")}</button></form>
           <div class="member-results" id="member-results"><p class="muted-copy">Les résultats apparaîtront ici.</p></div>
         </section>
         <section class="panel friends-panel">
@@ -62,7 +78,7 @@ const pageMarkup = {
       <section class="panel chat-panel">
         <div class="chat-heading">
           <div><h2 id="chat-title">Salon public</h2></div>
-          <button class="icon-button" id="refresh-chat" type="button" aria-label="Actualiser les messages">↻</button>
+          <button class="icon-button" id="refresh-chat" type="button" aria-label="Actualiser les messages">${iconMarkup("refresh")}</button>
         </div>
         <div class="chat-switch" role="group" aria-label="Type de discussion">
           <button class="chat-mode is-active" type="button" data-chat-mode="public" aria-pressed="true">Public</button>
@@ -76,7 +92,7 @@ const pageMarkup = {
         <form class="message-form" id="message-form">
           <label class="sr-only" for="message-body">Votre message</label>
           <textarea id="message-body" rows="2" maxlength="2000" placeholder="Écrire un message…" required></textarea>
-          <button class="button button-primary" type="submit">Envoyer <span aria-hidden="true">↗</span></button>
+          <button class="button button-primary" type="submit">Envoyer <span class="button-icon">${iconMarkup("send")}</span></button>
         </form>
         <p class="page-status" id="community-status" role="status" aria-live="polite" hidden></p>
       </section>
@@ -84,14 +100,14 @@ const pageMarkup = {
   `,
   settings: `
     <section class="panel settings-panel">
-      <div class="panel-heading"><div><h2>Compte</h2><p>Vos identifiants sont gérés par Supabase Auth.</p></div><span class="panel-icon" aria-hidden="true">⌘</span></div>
+      <div class="panel-heading"><div><h2>Compte</h2><p>Vos identifiants sont gérés par Supabase Auth.</p></div><span class="panel-icon">${iconMarkup("shield-check")}</span></div>
       <div class="account-row"><span>Adresse e-mail</span><strong id="settings-email"></strong></div>
       <form id="password-update-form" class="stack-form settings-form">
         <h3>Changer de mot de passe</h3>
         <div class="field"><label for="new-password">Nouveau mot de passe</label><input id="new-password" type="password" minlength="8" autocomplete="new-password" required></div>
         <div class="field"><label for="confirm-password">Confirmer le mot de passe</label><input id="confirm-password" type="password" minlength="8" autocomplete="new-password" required></div>
         <p class="page-status" id="settings-status" role="status" aria-live="polite" hidden></p>
-        <button class="button button-primary button-fit" type="submit">Mettre à jour le mot de passe <span aria-hidden="true">↗</span></button>
+        <button class="button button-primary button-fit" type="submit">Mettre à jour le mot de passe <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
       </form>
     </section>
     <section class="panel danger-panel">
@@ -102,14 +118,14 @@ const pageMarkup = {
   admin: `
     <section class="admin-layout">
       <section class="panel admin-form-panel">
-        <div class="panel-heading"><div><h2>Nouvelle offre</h2><p>Les offres publiées sont visibles par tous les membres.</p></div><span class="panel-icon" aria-hidden="true">＋</span></div>
+        <div class="panel-heading"><div><h2>Nouvelle offre</h2><p>Les offres publiées sont visibles par tous les membres.</p></div><span class="panel-icon">${iconMarkup("plus-circle")}</span></div>
         <form id="offer-form" class="stack-form">
           <div class="field"><label for="offer-title">Titre de l'offre</label><input id="offer-title" type="text" minlength="3" maxlength="120" placeholder="Ex. Assistant virtuel — gestion de communauté" required></div>
           <div class="field"><label for="offer-description">Description</label><textarea id="offer-description" rows="5" minlength="10" maxlength="5000" placeholder="Décrivez les missions et les informations utiles." required></textarea></div>
           <fieldset class="network-fieldset"><legend>Réseau social</legend><div class="network-picker" id="network-picker" role="group" aria-label="Choisir le réseau social"></div></fieldset>
           <div class="field"><label for="offer-link">Lien vers l'offre</label><input id="offer-link" type="url" inputmode="url" placeholder="https://…" required></div>
           <p class="page-status" id="admin-status" role="status" aria-live="polite" hidden></p>
-          <button class="button button-primary button-fit" type="submit">Publier l'offre <span aria-hidden="true">↗</span></button>
+          <button class="button button-primary button-fit" type="submit">Publier l'offre <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
         </form>
       </section>
       <section class="panel admin-list-panel">
@@ -144,7 +160,7 @@ function initials(name) {
 }
 
 function platformFor(id) {
-  return platforms.find((platform) => platform.id === id) ?? { id: "other", label: "Autre réseau", mark: "↗" };
+  return platforms.find((platform) => platform.id === id) ?? { id: "other", label: "Autre réseau" };
 }
 
 function setStatus(target, message, isError = false) {
@@ -157,7 +173,7 @@ function pageError(message) {
   root.innerHTML = `
     <main class="setup-screen">
       <a class="wordmark" href="./index.html"><span class="wordmark-symbol">O</span><span>OFM <span class="wordmark-muted">VA</span></span></a>
-      <section class="panel setup-panel"><span class="setup-mark">!</span><h1>Espace en cours de configuration</h1><p id="setup-copy"></p><a class="button button-primary" href="https://github.com/Nomena137/ofm-va#configuration-de-supabase">Voir les étapes de configuration <span aria-hidden="true">↗</span></a></section>
+      <section class="panel setup-panel"><span class="setup-mark">${iconMarkup("alert")}</span><h1>Espace en cours de configuration</h1><p id="setup-copy"></p><a class="button button-primary" href="https://github.com/Nomena137/ofm-va#configuration-de-supabase">Voir les étapes de configuration <span class="button-icon">${iconMarkup("external-link")}</span></a></section>
     </main>`;
   root.querySelector("#setup-copy").textContent = message;
 }
@@ -171,21 +187,21 @@ function renderShell() {
         <a class="wordmark sidebar-brand" href="./dashboard.html" aria-label="OFM VA, tableau de bord"><span class="wordmark-symbol">O</span><span>OFM <span class="wordmark-muted">VA</span></span></a>
         <p class="nav-caption">ESPACE DE TRAVAIL</p>
         <nav class="main-nav" aria-label="Navigation principale">
-          <a class="nav-link" data-page-link="offers" href="./dashboard.html"><span class="nav-icon">⌕</span><span>Offres</span></a>
-          <a class="nav-link" data-page-link="community" href="./community.html"><span class="nav-icon">◉</span><span>Communauté</span></a>
-          <a class="nav-link" data-page-link="profile" href="./profile.html"><span class="nav-icon">◎</span><span>Mon profil</span></a>
-          <a class="nav-link" data-page-link="settings" href="./settings.html"><span class="nav-icon">⚙</span><span>Paramètres</span></a>
-          <a class="nav-link admin-only" data-page-link="admin" href="./admin.html" hidden><span class="nav-icon">＋</span><span>Gestion des offres</span></a>
+          <a class="nav-link" data-page-link="offers" href="./dashboard.html"><span class="nav-icon">${iconMarkup("briefcase")}</span><span>Offres</span></a>
+          <a class="nav-link" data-page-link="community" href="./community.html"><span class="nav-icon">${iconMarkup("users")}</span><span>Communauté</span></a>
+          <a class="nav-link" data-page-link="profile" href="./profile.html"><span class="nav-icon">${iconMarkup("user")}</span><span>Mon profil</span></a>
+          <a class="nav-link" data-page-link="settings" href="./settings.html"><span class="nav-icon">${iconMarkup("settings")}</span><span>Paramètres</span></a>
+          <a class="nav-link admin-only" data-page-link="admin" href="./admin.html" hidden><span class="nav-icon">${iconMarkup("plus-circle")}</span><span>Gestion des offres</span></a>
         </nav>
         <div class="sidebar-bottom">
           <div class="sidebar-user"><span class="user-avatar" id="sidebar-avatar">VA</span><span class="sidebar-user-name" id="sidebar-name"></span></div>
-          <button class="nav-link signout-link" id="sidebar-signout" type="button"><span class="nav-icon">↪</span><span>Se déconnecter</span></button>
+          <button class="nav-link signout-link" id="sidebar-signout" type="button"><span class="nav-icon">${iconMarkup("log-out")}</span><span>Se déconnecter</span></button>
           <span class="sidebar-version">OFM VA <span>•</span> Espace membre</span>
         </div>
       </aside>
       <div class="portal-main">
         <header class="portal-topbar">
-          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">☰</button>
+          <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Ouvrir le menu" aria-expanded="false">${iconMarkup("menu")}</button>
           <div class="breadcrumb"><span>OFM VA</span><span class="crumb-separator">/</span><strong>${info.title}</strong></div>
           <a class="topbar-profile" href="./profile.html"><span class="user-avatar small-avatar" id="top-avatar">VA</span><span id="top-name"></span></a>
         </header>
@@ -213,7 +229,10 @@ function renderShell() {
   root.querySelector("#menu-toggle").addEventListener("click", () => {
     const sidebar = root.querySelector("#sidebar");
     const isOpen = sidebar.classList.toggle("is-open");
-    root.querySelector("#menu-toggle").setAttribute("aria-expanded", String(isOpen));
+    const menuButton = root.querySelector("#menu-toggle");
+    menuButton.setAttribute("aria-expanded", String(isOpen));
+    menuButton.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
+    menuButton.innerHTML = iconMarkup(isOpen ? "close" : "menu");
   });
 }
 
@@ -235,7 +254,7 @@ function renderPlatformMark(platform, extraClass = "") {
     image.alt = "";
     mark.append(image);
   } else {
-    mark.textContent = platform.mark ?? "↗";
+    mark.append(createIcon("external-link"));
   }
   return mark;
 }
@@ -244,7 +263,9 @@ function renderOffers(items, container, emptyMessage) {
   container.replaceChildren();
   if (items.length === 0) {
     const empty = element("div", "empty-state");
-    empty.append(element("span", "empty-symbol", "⌕"));
+    const emptySymbol = element("span", "empty-symbol");
+    emptySymbol.append(createIcon("search"));
+    empty.append(emptySymbol);
     empty.append(element("h3", "", emptyMessage));
     empty.append(element("p", "", "Les annonces publiées par OFM VA apparaîtront dans cet espace."));
     container.append(empty);
@@ -267,7 +288,8 @@ function renderOffers(items, container, emptyMessage) {
     card.append(description);
     const url = safeHttpUrl(offer.link);
     if (url) {
-      const link = element("a", "offer-link", "Consulter l'offre ↗");
+      const link = element("a", "offer-link", "Consulter l'offre");
+      link.append(createIcon("external-link"));
       link.href = url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -293,7 +315,7 @@ async function initializeOffers() {
   const search = root.querySelector("#offer-search");
   let selected = "all";
 
-  const filterOptions = [{ id: "all", label: "Tous", mark: "⌕" }, ...platforms];
+  const filterOptions = [{ id: "all", label: "Tous" }, ...platforms];
   filterOptions.forEach((platform) => {
     const button = element("button", `filter-chip${platform.id === "all" ? " is-active" : ""}`);
     button.type = "button";
@@ -793,7 +815,8 @@ async function loadAdminOffers() {
     details.append(icon);
     details.append(element("strong", "", offer.title));
     row.append(details);
-    const remove = element("button", "icon-button delete-offer", "×");
+    const remove = element("button", "icon-button delete-offer");
+    remove.append(createIcon("trash"));
     remove.type = "button";
     remove.setAttribute("aria-label", `Supprimer l’offre ${offer.title}`);
     remove.addEventListener("click", async () => {

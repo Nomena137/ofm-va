@@ -17,6 +17,8 @@ Dot-Grid Minimalism: a dark, precise workspace with a regular field of micro-poi
 
 Use compact system typography, restrained 6–8px control radii, thin blue-slate outlines, and clear text contrast. Primary actions use a solid blue fill with dark text. Inputs have a darker inset surface and a visible blue focus state. Active navigation, selected filters, and chat messages use muted navy-blue fills rather than glow effects.
 
+Use a consistent family of 18px rounded-stroke SVG utility icons for navigation, search, actions, and states. Keep platform logos as their supplied brand assets.
+
 The sign-in page keeps its two-column product explanation and account flow on wide screens, stacking on mobile. Authenticated pages retain the shared sidebar/top-bar workspace and collapse the sidebar into the existing mobile menu. Panels remain quiet, solid surfaces over the dotted page background.
 
 ## Interaction

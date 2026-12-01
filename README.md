@@ -18,6 +18,8 @@ Le compte correspondant à cette adresse reçoit le rôle administrateur. Les au
 
 Les photos de profil et le logo du site sont publics pour apparaître dans l'espace membre. Seuls les administrateurs peuvent modifier le logo; chaque membre ne peut gérer que sa propre photo. La présentation, la localisation et le lien de portfolio sont stockés séparément et restent accessibles uniquement à leur propriétaire. Le script migre aussi les anciennes présentations vers cet espace privé.
 
+Les descriptions d'offres sont affichées en entier. Chaque offre peut être associée à un maximum de trois réseaux sociaux ou postes, dont « Chatteur ». Le compteur affiche les membres connectés uniques qui ont vu la carte de l'offre; un même membre n'est compté qu'une fois par offre.
+
 ### 3. E-mail de confirmation
 
 Dans **Authentication → Providers → Email**, activez l'inscription et la confirmation de l'adresse e-mail. Dans **Authentication → Email Templates → Confirm signup**, utilisez `{{ .Token }}` dans le message pour envoyer le code à 6 chiffres demandé par le site (et non `{{ .ConfirmationURL }}`). Après validation, l'application crée la session et redirige vers le tableau de bord. La limite d'envoi et la durée de validité du code restent celles définies dans Supabase.

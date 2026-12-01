@@ -23,6 +23,8 @@ The sign-in page keeps its two-column product explanation and account flow on wi
 
 The wordmark keeps an outlined empty logo slot until an administrator uploads the site image. The profile editor previews a member-owned photo and clearly separates community-facing name/photo from private personal details. Community notifications use compact actionable message bubbles and unread counts on the chat modes.
 
+Offer cards show the complete description, the selected network or role labels, and a quiet unique-view count. The admin offer form allows up to three network or role selections.
+
 ## Interaction
 
 Preserve the existing email/password flow, six-digit confirmation, Google and Discord sign-in, workspace navigation, and reduced-motion behavior. Blue consistently marks focus, selection, and primary action; red and amber continue to communicate errors and warnings. Keep profile presentation, location, and portfolio private; only the display name and profile photo appear in community lists.

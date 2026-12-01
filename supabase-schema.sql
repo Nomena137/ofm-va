@@ -240,13 +240,87 @@ create table if not exists public.offers (
   title text not null check (char_length(trim(title)) between 3 and 120),
   description text not null check (char_length(trim(description)) between 10 and 5000),
   platform text not null check (
-    platform in ('instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'whatsapp', 'telegram')
+    platform in ('instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'chatteur')
   ),
+  platforms text[] not null default '{}'::text[],
+  view_count integer not null default 0,
   link text not null check (link ~ '^https?://'),
   created_by uuid references public.profiles (id) on delete set null,
   is_published boolean not null default true,
   created_at timestamptz not null default now()
 );
+
+alter table public.offers add column if not exists platforms text[] not null default '{}'::text[];
+alter table public.offers add column if not exists view_count integer not null default 0;
+alter table public.offers drop constraint if exists offers_platform_check;
+alter table public.offers
+  add constraint offers_platform_check check (
+    platform in ('instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'chatteur')
+  );
+alter table public.offers drop constraint if exists offers_view_count_nonnegative;
+alter table public.offers
+  add constraint offers_view_count_nonnegative check (view_count >= 0);
+
+create or replace function public.normalize_offer_platforms()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  allowed_platforms constant text[] := array[
+    'instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'chatteur'
+  ];
+  unique_platform_count bigint;
+begin
+  if tg_op = 'UPDATE'
+    and new.platform is distinct from old.platform
+    and new.platforms is not distinct from old.platforms then
+    new.platforms := array[new.platform];
+  elsif new.platforms is null or cardinality(new.platforms) = 0 then
+    new.platforms := array[new.platform];
+  end if;
+
+  if cardinality(new.platforms) not between 1 and 3 then
+    raise exception 'Select between one and three offer categories';
+  end if;
+
+  if exists (
+    select 1
+    from unnest(new.platforms) as selected_platform(network_id)
+    where network_id is null or not (network_id = any(allowed_platforms))
+  ) then
+    raise exception 'Offer category is not supported';
+  end if;
+
+  select count(distinct network_id)
+  into unique_platform_count
+  from unnest(new.platforms) as selected_platform(network_id);
+  if unique_platform_count <> cardinality(new.platforms) then
+    raise exception 'Offer categories must be unique';
+  end if;
+
+  new.platform := new.platforms[1];
+  return new;
+end;
+$$;
+
+drop trigger if exists offers_normalize_platforms on public.offers;
+create trigger offers_normalize_platforms
+  before insert or update on public.offers
+  for each row execute procedure public.normalize_offer_platforms();
+
+update public.offers
+set platforms = array[platform]
+where cardinality(platforms) = 0;
+
+alter table public.offers drop constraint if exists offers_platforms_check;
+alter table public.offers
+  add constraint offers_platforms_check check (
+    cardinality(platforms) between 1 and 3
+    and platforms <@ array[
+      'instagram', 'tiktok', 'youtube', 'facebook', 'x', 'linkedin', 'whatsapp', 'telegram', 'chatteur'
+    ]::text[]
+  );
 
 create index if not exists offers_published_created_idx
   on public.offers (created_at desc) where is_published;
@@ -274,6 +348,66 @@ drop policy if exists offers_delete_admin on public.offers;
 create policy offers_delete_admin
   on public.offers for delete to authenticated
   using ((select public.is_admin()));
+
+create table if not exists public.offer_views (
+  offer_id uuid not null references public.offers (id) on delete cascade,
+  viewer_id uuid not null,
+  viewed_at timestamptz not null default now(),
+  primary key (offer_id, viewer_id)
+);
+
+alter table public.offer_views enable row level security;
+revoke all on public.offer_views from public, anon, authenticated;
+
+create or replace function public.register_offer_view(p_offer_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_viewer_id uuid := auth.uid();
+  inserted_count bigint;
+  total_views integer;
+begin
+  if v_viewer_id is null then
+    raise exception 'Authentication is required to record an offer view';
+  end if;
+
+  if not exists (
+    select 1
+    from public.offers
+    where id = p_offer_id and is_published
+  ) then
+    raise exception 'Published offer not found';
+  end if;
+
+  insert into public.offer_views (offer_id, viewer_id)
+  values (p_offer_id, v_viewer_id)
+  on conflict (offer_id, viewer_id) do nothing;
+  get diagnostics inserted_count = row_count;
+
+  if inserted_count = 1 then
+    update public.offers
+    set view_count = view_count + 1
+    where id = p_offer_id and is_published
+    returning view_count into total_views;
+  else
+    select view_count
+    into total_views
+    from public.offers
+    where id = p_offer_id and is_published;
+  end if;
+
+  if total_views is null then
+    raise exception 'Published offer not found';
+  end if;
+  return total_views;
+end;
+$$;
+
+revoke all on function public.register_offer_view(uuid) from public, anon, authenticated;
+grant execute on function public.register_offer_view(uuid) to authenticated;
 
 create table if not exists public.friendships (
   user_a uuid not null references public.profiles (id) on delete cascade,

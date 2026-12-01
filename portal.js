@@ -20,6 +20,7 @@ const platforms = [
   { id: "linkedin", label: "LinkedIn", icon: "assets/brands/linkedin.svg" },
   { id: "whatsapp", label: "WhatsApp", icon: "assets/brands/whatsapp.svg" },
   { id: "telegram", label: "Telegram", icon: "assets/brands/telegram.svg" },
+  { id: "chatteur", label: "Chatteur", glyph: "chat-bubble" },
 ];
 
 function iconMarkup(name, className = "ui-icon") {
@@ -39,7 +40,7 @@ function createIcon(name, className = "ui-icon") {
 }
 
 const pageInfo = {
-  offers: { title: "Opportunités", subtitle: "Des offres sélectionnées pour les assistants virtuels." },
+  offers: { title: "Opportunités", subtitle: "Des offres sélectionnées par réseau social ou poste." },
   profile: { title: "Mon profil", subtitle: "Gérez votre photo et vos informations personnelles." },
   community: { title: "Communauté", subtitle: "Retrouvez des assistants virtuels et échangez avec eux." },
   settings: { title: "Paramètres", subtitle: "Gérez votre compte et votre accès." },
@@ -49,12 +50,12 @@ const pageInfo = {
 const pageMarkup = {
   offers: `
     <section class="page-heading-row">
-      <div><h2>Offres d'emploi</h2><p>Filtrez les opportunités par réseau social.</p></div>
+      <div><h2>Offres d'emploi</h2><p>Filtrez les opportunités par réseau ou poste.</p></div>
       <a class="button button-primary admin-only" id="admin-publish-link" href="./admin.html" hidden>Publier une offre <span class="button-icon">${iconMarkup("arrow-right")}</span></a>
     </section>
     <section class="panel offer-toolbar" aria-label="Rechercher et filtrer les offres">
       <label class="search-field"><span class="search-field-icon">${iconMarkup("search")}</span><input id="offer-search" type="search" placeholder="Rechercher une offre..." autocomplete="off"></label>
-      <div class="platform-filters" id="platform-filters" aria-label="Filtrer par réseau"></div>
+      <div class="platform-filters" id="platform-filters" aria-label="Filtrer par réseau ou poste"></div>
     </section>
     <div class="list-heading"><span id="offer-count">Chargement des offres…</span><span class="live-note"><i></i> Actualisé à l'ouverture</span></div>
     <div class="offer-grid" id="offer-list" aria-live="polite"></div>
@@ -146,7 +147,12 @@ const pageMarkup = {
         <form id="offer-form" class="stack-form">
           <div class="field"><label for="offer-title">Titre de l'offre</label><input id="offer-title" type="text" minlength="3" maxlength="120" placeholder="Ex. Assistant virtuel — gestion de communauté" required></div>
           <div class="field"><label for="offer-description">Description</label><textarea id="offer-description" rows="5" minlength="10" maxlength="5000" placeholder="Décrivez les missions et les informations utiles." required></textarea></div>
-          <fieldset class="network-fieldset"><legend>Réseau social</legend><div class="network-picker" id="network-picker" role="group" aria-label="Choisir le réseau social"></div></fieldset>
+          <fieldset class="network-fieldset">
+            <legend>Réseaux sociaux ou poste</legend>
+            <p class="network-selection-help">Choisissez de 1 à 3 options. « Chatteur » désigne un poste.</p>
+            <div class="network-picker" id="network-picker" role="group" aria-label="Choisir de 1 à 3 réseaux sociaux ou postes"></div>
+            <p class="network-selection-count" id="network-selection-count" aria-live="polite">Aucune option sélectionnée</p>
+          </fieldset>
           <div class="field"><label for="offer-link">Lien vers l'offre</label><input id="offer-link" type="url" inputmode="url" placeholder="https://…" required></div>
           <p class="page-status" id="admin-status" role="status" aria-live="polite" hidden></p>
           <button class="button button-primary button-fit" type="submit">Publier l'offre <span class="button-icon">${iconMarkup("arrow-right")}</span></button>
@@ -190,7 +196,11 @@ let profileById = new Map();
 let seenMessageIds = new Set();
 const unreadMessages = { public: 0, private: 0 };
 let offers = [];
-let selectedPlatform = platforms[0].id;
+let selectedPlatforms = new Set();
+let offerViewObserver = null;
+const offerViewCounts = new Map();
+const recordedOfferViews = new Set();
+const pendingOfferViews = new Set();
 
 function element(tagName, className, text) {
   const node = document.createElement(tagName);
@@ -229,6 +239,93 @@ function setShellAvatar(path, name) {
 
 function platformFor(id) {
   return platforms.find((platform) => platform.id === id) ?? { id: "other", label: "Autre réseau" };
+}
+
+function offerPlatformIds(offer) {
+  const ids = Array.isArray(offer.platforms) && offer.platforms.length
+    ? offer.platforms
+    : [offer.platform];
+  return [...new Set(ids.filter((id) => typeof id === "string" && id.length > 0))];
+}
+
+function renderPlatformBadges(ids, className = "") {
+  const badges = element("div", `network-badges ${className}`.trim());
+  ids.forEach((id) => {
+    const platform = platformFor(id);
+    const badge = element("span", "network-badge");
+    badge.append(renderPlatformMark(platform));
+    badge.append(element("span", "", platform.label));
+    badges.append(badge);
+  });
+  return badges;
+}
+
+function formatMemberCount(value) {
+  const count = Number(value);
+  const safeCount = Number.isSafeInteger(count) && count >= 0 ? count : 0;
+  const formattedCount = new Intl.NumberFormat("fr-FR").format(safeCount);
+  return `${formattedCount} ${safeCount === 1 ? "membre" : "membres"}`;
+}
+
+function updateOfferViewCount(offerId, count) {
+  count = Math.max(offerViewCounts.get(offerId) ?? 0, count);
+  offerViewCounts.set(offerId, count);
+  const label = `${formatMemberCount(count)} connectés ont consulté cette offre`;
+  root.querySelectorAll("[data-offer-view-count]").forEach((node) => {
+    if (node.dataset.offerViewCount === offerId) {
+      node.textContent = formatMemberCount(count);
+      node.setAttribute("aria-label", label);
+    }
+  });
+}
+
+async function recordOfferView(offerId) {
+  if (!offerId || recordedOfferViews.has(offerId) || pendingOfferViews.has(offerId)) return;
+  pendingOfferViews.add(offerId);
+  let result;
+  try {
+    result = await supabase.rpc("register_offer_view", { p_offer_id: offerId });
+  } catch (error) {
+    pendingOfferViews.delete(offerId);
+    setStatus(
+      currentPageStatus,
+      `Impossible d'enregistrer la consultation de l'offre : ${error instanceof Error ? error.message : "erreur réseau inconnue"}`,
+      true,
+    );
+    return;
+  }
+  const { data, error } = result;
+  pendingOfferViews.delete(offerId);
+  if (error) {
+    setStatus(currentPageStatus, `Impossible d'enregistrer la consultation de l'offre : ${error.message}`, true);
+    return;
+  }
+  const count = Number(data);
+  if (!Number.isSafeInteger(count) || count < 0) {
+    setStatus(currentPageStatus, "Le compteur de visiteurs a renvoyé un résultat invalide.", true);
+    return;
+  }
+  recordedOfferViews.add(offerId);
+  updateOfferViewCount(offerId, count);
+}
+
+function observeOfferView(card, offerId) {
+  if (recordedOfferViews.has(offerId) || offerViewCounts.has(offerId)) return;
+  if (typeof window.IntersectionObserver !== "function") {
+    void recordOfferView(offerId);
+    return;
+  }
+  if (!offerViewObserver) {
+    offerViewObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        observer.unobserve(entry.target);
+        void recordOfferView(entry.target.dataset.offerId);
+      });
+    }, { threshold: 0.1 });
+  }
+  card.dataset.offerId = offerId;
+  offerViewObserver.observe(card);
 }
 
 function setStatus(target, message, isError = false) {
@@ -320,12 +417,13 @@ function renderPlatformMark(platform, extraClass = "") {
     image.alt = "";
     mark.append(image);
   } else {
-    mark.append(createIcon("external-link"));
+    mark.append(createIcon(platform.glyph ?? "external-link"));
   }
   return mark;
 }
 
 function renderOffers(items, container, emptyMessage) {
+  offerViewObserver?.disconnect();
   container.replaceChildren();
   if (items.length === 0) {
     const empty = element("div", "empty-state");
@@ -339,15 +437,23 @@ function renderOffers(items, container, emptyMessage) {
   }
 
   items.forEach((offer) => {
-    const platform = platformFor(offer.platform);
+    const platformIds = offerPlatformIds(offer);
     const card = element("article", "offer-card");
+    card.dataset.offerId = offer.id;
     const header = element("div", "offer-card-header");
-    const network = element("span", "network-badge");
-    network.append(renderPlatformMark(platform));
-    network.append(element("span", "", platform.label));
-    header.append(network);
+    header.append(renderPlatformBadges(platformIds, "offer-networks"));
+    const metadata = element("div", "offer-card-meta");
     const date = new Date(offer.created_at);
-    header.append(element("time", "offer-date", Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date)));
+    metadata.append(element("time", "offer-date", Number.isNaN(date.valueOf()) ? "" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(date)));
+    const views = element("span", "offer-views");
+    views.append(createIcon("eye"));
+    const count = offerViewCounts.get(offer.id) ?? offer.view_count ?? 0;
+    const viewCount = element("span", "offer-view-count", formatMemberCount(count));
+    viewCount.dataset.offerViewCount = offer.id;
+    viewCount.setAttribute("aria-label", `${formatMemberCount(count)} connectés ont consulté cette offre`);
+    views.append(viewCount);
+    metadata.append(views);
+    header.append(metadata);
     card.append(header);
     card.append(element("h3", "", offer.title));
     const description = element("p", "offer-description", offer.description);
@@ -362,6 +468,7 @@ function renderOffers(items, container, emptyMessage) {
       card.append(link);
     }
     container.append(card);
+    observeOfferView(card, offer.id);
   });
 }
 
@@ -546,7 +653,7 @@ async function initializeOffers() {
   function applyFilters() {
     const query = search.value.trim().toLocaleLowerCase("fr");
     const filtered = offers.filter((offer) => {
-      const matchesPlatform = selected === "all" || offer.platform === selected;
+      const matchesPlatform = selected === "all" || offerPlatformIds(offer).includes(selected);
       const matchesText = !query || `${offer.title} ${offer.description}`.toLocaleLowerCase("fr").includes(query);
       return matchesPlatform && matchesText;
     });
@@ -560,7 +667,7 @@ async function initializeOffers() {
   search.addEventListener("input", applyFilters);
   const { data, error } = await supabase
     .from("offers")
-    .select("id,title,description,platform,link,created_at")
+    .select("id,title,description,platform,platforms,view_count,link,created_at")
     .eq("is_published", true)
     .order("created_at", { ascending: false });
 
@@ -1150,29 +1257,50 @@ async function initializeCommunity() {
 
 function renderPlatformPicker() {
   const picker = root.querySelector("#network-picker");
+  const selectionCount = root.querySelector("#network-selection-count");
+
+  function updateSelection() {
+    const count = selectedPlatforms.size;
+    picker.querySelectorAll(".network-choice").forEach((choice) => {
+      const active = selectedPlatforms.has(choice.dataset.platform);
+      choice.classList.toggle("is-selected", active);
+      choice.setAttribute("aria-pressed", String(active));
+      choice.disabled = count >= 3 && !active;
+    });
+    selectionCount.textContent = count === 0
+      ? "Aucune option sélectionnée"
+      : `${count} ${count === 1 ? "option sélectionnée" : "options sélectionnées"}`;
+  }
+
   platforms.forEach((platform) => {
-    const button = element("button", `network-choice${platform.id === selectedPlatform ? " is-selected" : ""}`);
+    const button = element("button", "network-choice");
     button.type = "button";
-    button.setAttribute("aria-pressed", String(platform.id === selectedPlatform));
+    button.setAttribute("aria-pressed", "false");
     button.dataset.platform = platform.id;
     button.append(renderPlatformMark(platform));
     button.append(element("span", "", platform.label));
     button.addEventListener("click", () => {
-      selectedPlatform = platform.id;
-      picker.querySelectorAll(".network-choice").forEach((choice) => {
-        const active = choice.dataset.platform === selectedPlatform;
-        choice.classList.toggle("is-selected", active);
-        choice.setAttribute("aria-pressed", String(active));
-      });
+      if (selectedPlatforms.has(platform.id)) {
+        selectedPlatforms.delete(platform.id);
+      } else if (selectedPlatforms.size < 3) {
+        selectedPlatforms.add(platform.id);
+      } else {
+        setStatus(root.querySelector("#admin-status"), "Vous pouvez sélectionner au maximum 3 options.", true);
+        return;
+      }
+      setStatus(root.querySelector("#admin-status"), "");
+      updateSelection();
     });
     picker.append(button);
   });
+  updateSelection();
+  return updateSelection;
 }
 
 async function initializeAdmin() {
-  renderPlatformPicker();
   const form = root.querySelector("#offer-form");
   const status = root.querySelector("#admin-status");
+  const updatePlatformSelection = renderPlatformPicker();
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     setStatus(status, "");
@@ -1189,11 +1317,17 @@ async function initializeAdmin() {
       setStatus(status, "Ajoutez un titre d'au moins 3 caractères et une description d'au moins 10 caractères.", true);
       return;
     }
+    const selected = [...selectedPlatforms];
+    if (selected.length < 1 || selected.length > 3) {
+      setStatus(status, "Sélectionnez de 1 à 3 réseaux sociaux ou postes.", true);
+      return;
+    }
     button.disabled = true;
     const { error } = await supabase.from("offers").insert({
       title,
       description,
-      platform: selectedPlatform,
+      platform: selected[0],
+      platforms: selected,
       link,
       created_by: currentUser.id,
     });
@@ -1203,6 +1337,8 @@ async function initializeAdmin() {
       return;
     }
     form.reset();
+    selectedPlatforms.clear();
+    updatePlatformSelection();
     setStatus(status, "L'offre a été publiée et apparaît dans le tableau des opportunités.");
     await loadAdminOffers();
   });
@@ -1215,7 +1351,7 @@ async function loadAdminOffers() {
   const count = root.querySelector("#admin-offer-count");
   const { data, error } = await supabase
     .from("offers")
-    .select("id,title,platform,created_at")
+    .select("id,title,platform,platforms,view_count,created_at")
     .order("created_at", { ascending: false });
   if (error) {
     setStatus(currentPageStatus, `Impossible de charger les offres : ${error.message}`, true);
@@ -1230,13 +1366,10 @@ async function loadAdminOffers() {
 
   data.forEach((offer) => {
     const row = element("article", "admin-offer-row");
-    const platform = platformFor(offer.platform);
-    const icon = element("span", "network-badge");
-    icon.append(renderPlatformMark(platform));
-    icon.append(element("span", "", platform.label));
     const details = element("div", "admin-offer-details");
-    details.append(icon);
+    details.append(renderPlatformBadges(offerPlatformIds(offer), "admin-network-badges"));
     details.append(element("strong", "", offer.title));
+    details.append(element("span", "admin-offer-views", `${formatMemberCount(offer.view_count)} ont consulté l'offre`));
     row.append(details);
     const remove = element("button", "icon-button delete-offer");
     remove.append(createIcon("trash"));

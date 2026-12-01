@@ -388,11 +388,18 @@ a { color: inherit; }
 .offer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .offer-card { display: flex; min-width: 0; min-height: 198px; flex-direction: column; padding: 17px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); transition: border-color .15s ease, transform .15s ease; }
 .offer-card:hover { transform: translateY(-2px); border-color: #495a4b; }
-.offer-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.offer-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.network-badges { display: flex; min-width: 0; flex-wrap: wrap; gap: 6px; }
+.network-badges .network-badge { padding: 3px 7px; border: 1px solid #29394c; border-radius: 5px; background: #101a27; }
+.network-badges .network-mark { width: 17px; height: 17px; }
+.network-mark .ui-icon { width: 12px; height: 12px; }
+.offer-card-meta { display: flex; flex: 0 0 auto; align-items: center; gap: 12px; }
 .network-badge { display: inline-flex; align-items: center; gap: 7px; color: #c2cec5; font-size: 10px; }
 .offer-date { color: var(--muted); font-size: 9px; }
+.offer-views { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 9px; white-space: nowrap; }
+.offer-views .ui-icon { width: 13px; height: 13px; }
 .offer-card h3 { margin: 17px 0 8px; font-family: Manrope, "DM Sans", sans-serif; font-size: 14px; font-weight: 600; line-height: 1.45; }
-.offer-description { display: -webkit-box; overflow: hidden; margin: 0 0 17px; color: var(--muted); font-size: 11px; line-height: 1.65; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.offer-description { margin: 0 0 17px; color: var(--muted); font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; white-space: pre-wrap; }
 .offer-link { align-self: flex-start; margin-top: auto; color: #c1eaa6; font-size: 10px; font-weight: 600; text-decoration: none; }
 .offer-link:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .empty-state { grid-column: 1 / -1; display: grid; min-height: 230px; justify-items: center; align-content: center; padding: 28px; border: 1px dashed #3a473e; border-radius: 8px; background: #0f1511; text-align: center; }
@@ -492,15 +499,19 @@ a { color: inherit; }
 .network-fieldset { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
 
 .network-fieldset legend { margin-bottom: 9px; padding: 0; }
+.network-selection-help { margin: -2px 0 9px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.network-selection-count { margin: 8px 0 0; color: var(--muted); font-size: 10px; }
 .network-picker { display: flex; flex-wrap: wrap; gap: 7px; }
 .network-choice { display: flex; min-height: 34px; align-items: center; gap: 7px; padding: 0 9px; border: 1px solid #364138; border-radius: 6px; background: #121915; color: #c1ccc4; font-size: 9px; }
 .network-choice:hover { border-color: #637953; color: var(--text); }
 .network-choice.is-selected { border-color: #72955e; background: #1c2a1d; color: #e2f5d7; }
+.network-choice:disabled { cursor: not-allowed; opacity: .48; }
 .network-choice .network-mark { width: 17px; height: 17px; }
 .admin-offer-list { display: grid; gap: 1px; padding: 5px 13px 13px; }
 .admin-offer-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 5px; border-bottom: 1px solid #27312a; }
 .admin-offer-details { display: grid; min-width: 0; gap: 7px; }
 .admin-offer-details > strong { overflow: hidden; color: #e0e8e2; font-size: 10px; font-weight: 600; text-overflow: ellipsis; }
+.admin-offer-views { color: var(--muted); font-size: 9px; }
 .delete-offer { width: 28px; height: 28px; color: #ffb1a3; }
 
 .boot-screen, .setup-screen { display: grid; min-height: 100vh; place-items: center; align-content: center; gap: 13px; padding: 24px; color: var(--muted); text-align: center; }
@@ -560,6 +571,8 @@ a { color: inherit; }
   .page-heading-row .button { width: 100%; }
   .offer-grid { grid-template-columns: 1fr; }
   .offer-card { min-height: 178px; }
+  .offer-card-header { align-items: flex-start; flex-direction: column; }
+  .offer-card-meta { width: 100%; justify-content: space-between; }
   .platform-filters { gap: 6px; }
   .filter-chip { min-height: 29px; padding: 0 8px; font-size: 9px; }
   .list-heading { align-items: flex-start; flex-direction: column; gap: 5px; }

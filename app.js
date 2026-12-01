@@ -67,31 +67,17 @@ function setBusy(isBusy) {
     : mode === "signup" ? "Créer mon compte" : "Se connecter";
 }
 
-async function showAccount(user) {
+function showAccount(user) {
   authCard.hidden = true;
   accountCard.hidden = false;
   const accountTitle = document.querySelector("#account-title");
   const accountEmail = document.querySelector("#account-email");
   const accountCopy = document.querySelector("#account-copy");
-  const metadataName = user.user_metadata?.full_name;
+  const fullName = user.user_metadata?.full_name;
 
-  accountTitle.textContent = metadataName ? `Bonjour ${metadataName}` : "Vous êtes connecté";
+  accountTitle.textContent = fullName ? `Bonjour ${fullName}` : "Vous êtes connecté";
   accountEmail.textContent = user.email ?? "";
   accountCopy.textContent = "Votre compte est prêt. Vous pouvez vous déconnecter à tout moment.";
-
-  const { data, error } = await client
-    .from("profiles")
-    .select("full_name")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (error) {
-    accountCopy.textContent = "Votre connexion fonctionne, mais le profil n'a pas pu être chargé. Vérifiez la configuration Supabase et les règles d'accès.";
-  } else if (!data) {
-    accountCopy.textContent = "Votre connexion fonctionne, mais le profil est introuvable. Exécutez supabase.sql dans votre projet.";
-  } else if (data.full_name) {
-    accountTitle.textContent = `Bonjour ${data.full_name}`;
-  }
 }
 
 function showAuth() {
@@ -167,7 +153,7 @@ document.querySelector("#signout-button").addEventListener("click", async () => 
 client.auth.onAuthStateChange((_event, session) => {
   window.setTimeout(() => {
     if (session?.user) {
-      void showAccount(session.user);
+      showAccount(session.user);
     } else {
       showAuth();
     }

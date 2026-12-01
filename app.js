@@ -132,7 +132,10 @@ form.addEventListener("submit", async (event) => {
       const { data, error } = await client.auth.signUp({
         email,
         password,
-        options: { data: { full_name: fullName } },
+        options: {
+          data: { full_name: fullName },
+          emailRedirectTo: window.location.href,
+        },
       });
 
       if (error) throw error;

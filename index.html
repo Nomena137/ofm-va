@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5f2">
+    <meta name="description" content="Votre espace personnel OFM VA, simple et sécurisé.">
+    <title>OFM VA — Votre espace</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="OFM VA, accueil">
+          <span class="brand-mark" aria-hidden="true">O</span>
+          <span>OFM <span class="brand-light">VA</span></span>
+        </a>
+        <span class="topbar-note"><span class="status-dot"></span> Un espace pensé pour vous</span>
+      </header>
+
+      <section class="layout" aria-labelledby="welcome-title">
+        <div class="intro">
+          <div class="eyebrow"><span class="eyebrow-line"></span> VOTRE ESPACE PERSONNEL</div>
+          <h1 id="welcome-title">Tout commence<br>par <span>vous.</span></h1>
+          <p class="intro-copy">Retrouvez votre espace en toute simplicité. Connectez-vous ou créez votre compte pour commencer.</p>
+          <div class="trust-note">
+            <span class="lock-icon" aria-hidden="true">⌑</span>
+            <span>Vos informations restent privées et protégées.</span>
+          </div>
+          <div class="decorative-orbit" aria-hidden="true">
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="orbit-core"><span>O</span></div>
+            <span class="orbit-spark spark-one"></span>
+            <span class="orbit-spark spark-two"></span>
+          </div>
+        </div>
+
+        <section class="auth-card" aria-label="Accès à votre compte">
+          <div class="card-heading">
+            <span class="card-kicker">BIENVENUE</span>
+            <h2 id="form-title">Ravi de vous revoir</h2>
+            <p id="form-description">Connectez-vous pour accéder à votre espace.</p>
+          </div>
+
+          <div class="mode-switch" role="tablist" aria-label="Type d'accès">
+            <button class="mode-button is-active" id="login-tab" type="button" role="tab" aria-selected="true">Connexion</button>
+            <button class="mode-button" id="signup-tab" type="button" role="tab" aria-selected="false">Inscription</button>
+          </div>
+
+          <form id="auth-form" novalidate>
+            <div class="field" id="name-field" hidden>
+              <label for="full-name">Nom complet</label>
+              <input id="full-name" name="name" type="text" autocomplete="name" placeholder="Votre nom" maxlength="80">
+            </div>
+            <div class="field">
+              <label for="email">Adresse e-mail</label>
+              <input id="email" name="email" type="email" autocomplete="email" placeholder="vous@exemple.com" required>
+            </div>
+            <div class="field">
+              <div class="label-row">
+                <label for="password">Mot de passe</label>
+                <span class="field-hint" id="password-hint">8 caractères minimum</span>
+              </div>
+              <div class="password-wrap">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" minlength="8" required>
+                <button class="password-toggle" id="password-toggle" type="button" aria-label="Afficher le mot de passe" aria-pressed="false">Afficher</button>
+              </div>
+            </div>
+            <p id="form-message" class="form-message" role="status" aria-live="polite" hidden></p>
+            <button class="submit-button" id="submit-button" type="submit">
+              <span id="submit-label">Se connecter</span>
+              <span class="button-arrow" aria-hidden="true">↗</span>
+            </button>
+          </form>
+
+          <div class="card-footer">
+            <span class="footer-rule"></span>
+            <span>Accès sécurisé</span>
+            <span class="footer-rule"></span>
+          </div>
+          <p class="privacy-copy">En continuant, vous acceptez que vos informations de compte soient utilisées pour vous donner accès à votre espace.</p>
+        </section>
+
+        <section class="account-card" id="account-card" aria-live="polite" hidden>
+          <div class="account-icon" aria-hidden="true">✓</div>
+          <span class="card-kicker">ESPACE PERSONNEL</span>
+          <h2 id="account-title">Vous êtes connecté</h2>
+          <p class="account-email" id="account-email"></p>
+          <p class="account-copy" id="account-copy">Votre compte est prêt. Vous pouvez vous déconnecter à tout moment.</p>
+          <button class="submit-button secondary-button" id="signout-button" type="button">
+            <span>Se déconnecter</span>
+            <span class="button-arrow" aria-hidden="true">↗</span>
+          </button>
+        </section>
+      </section>
+
+      <footer class="page-footer">
+        <span>© <span id="year"></span> OFM VA</span>
+        <span class="footer-secure"><span class="status-dot"></span> Connexion sécurisée</span>
+      </footer>
+    </main>
+  </body>
+</html>

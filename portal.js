@@ -3,14 +3,14 @@ import { isSupabaseConfigured, pageUrl, supabase } from "./supabase-client.js";
 const root = document.querySelector("#portal-root");
 const page = document.body.dataset.page;
 const platforms = [
-  { id: "instagram", label: "Instagram", mark: "◎" },
-  { id: "tiktok", label: "TikTok", mark: "♪" },
-  { id: "youtube", label: "YouTube", mark: "▶" },
-  { id: "facebook", label: "Facebook", mark: "f" },
-  { id: "x", label: "X", mark: "𝕏" },
-  { id: "linkedin", label: "LinkedIn", mark: "in" },
-  { id: "whatsapp", label: "WhatsApp", mark: "◉" },
-  { id: "telegram", label: "Telegram", mark: "➤" },
+  { id: "instagram", label: "Instagram", icon: "assets/brands/instagram.svg" },
+  { id: "tiktok", label: "TikTok", icon: "assets/brands/tiktok.svg" },
+  { id: "youtube", label: "YouTube", icon: "assets/brands/youtube.svg" },
+  { id: "facebook", label: "Facebook", icon: "assets/brands/facebook.svg" },
+  { id: "x", label: "X", icon: "assets/brands/x.svg" },
+  { id: "linkedin", label: "LinkedIn", icon: "assets/brands/linkedin.svg" },
+  { id: "whatsapp", label: "WhatsApp", icon: "assets/brands/whatsapp.svg" },
+  { id: "telegram", label: "Telegram", icon: "assets/brands/telegram.svg" },
 ];
 
 const pageInfo = {
@@ -227,8 +227,16 @@ async function signOut() {
 }
 
 function renderPlatformMark(platform, extraClass = "") {
-  const mark = element("span", `network-mark network-${platform.id} ${extraClass}`, platform.mark);
+  const mark = element("span", `network-mark network-${platform.id} ${extraClass}`);
   mark.setAttribute("aria-hidden", "true");
+  if (platform.icon) {
+    const image = element("img", "brand-icon");
+    image.src = new URL(platform.icon, import.meta.url).href;
+    image.alt = "";
+    mark.append(image);
+  } else {
+    mark.textContent = platform.mark ?? "↗";
+  }
   return mark;
 }
 

@@ -166,10 +166,11 @@ a { color: inherit; }
   color: #c8d2ca;
 }
 .scene-core { top: 39%; left: 39%; width: 22%; height: 22%; border-color: #536247; color: var(--accent); font-family: Manrope, sans-serif; font-size: 17px; font-weight: 700; }
-.scene-node { width: 13%; height: 13%; font-size: 16px; }
+.scene-node { width: 13%; height: 13%; }
+.scene-node img { width: 56%; height: 56%; object-fit: contain; }
 .node-instagram { top: 18%; left: 18%; }
-.node-video { top: 21%; right: 15%; color: #fc8d7a; }
-.node-network { right: 17%; bottom: 17%; font-size: 12px; font-weight: 700; }
+.node-video { top: 21%; right: 15%; }
+.node-network { right: 17%; bottom: 17%; }
 .scene-link { position: absolute; height: 1px; background: #41513e; transform-origin: left center; }
 .link-a { top: 34%; left: 28%; width: 30%; transform: rotate(25deg); }
 .link-b { top: 42%; left: 55%; width: 26%; transform: rotate(53deg); }
@@ -221,8 +222,10 @@ a { color: inherit; }
   transition: background .15s ease, border-color .15s ease;
 }
 .oauth-button:hover { border-color: #53634f; background: #1a241d; }
-.provider-mark { display: grid; width: 18px; height: 18px; place-items: center; border-radius: 5px; background: #f3f5f2; color: #202821; font-size: 11px; font-weight: 800; }
-.discord-mark { background: #6574e8; color: white; }
+.provider-logo { display: block; width: 19px; height: 19px; flex: 0 0 auto; object-fit: contain; }
+.google-logo { padding: 2px; border-radius: 4px; background: #fff; }
+.auth-divider > span { display: inline-flex; align-items: center; gap: 7px; }
+.auth-divider img { width: 13px; height: 13px; }
 .auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--quiet); font-size: 10px; }
 .auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: var(--line); content: ""; }
 
@@ -350,14 +353,7 @@ a { color: inherit; }
 .filter-chip:hover { border-color: #58674f; color: var(--text); }
 .filter-chip.is-active { border-color: #64814d; background: #1d2b1d; color: #ddf5d0; }
 .network-mark { display: inline-grid; width: 19px; height: 19px; flex: 0 0 auto; place-items: center; border: 1px solid #3a463d; border-radius: 5px; background: #1b241e; color: #dbe6dd; font-size: 11px; font-weight: 700; }
-.network-instagram { color: #f1a0bd; }
-.network-tiktok { color: #f4b4c8; }
-.network-youtube { color: #ff998c; }
-.network-facebook { color: #9db8ff; }
-.network-x { color: #eef2ef; }
-.network-linkedin { color: #9bc8f5; font-size: 9px; }
-.network-whatsapp { color: #b5eb9e; }
-.network-telegram { color: #92d3f0; }
+.brand-icon { display: block; width: 13px; height: 13px; object-fit: contain; }
 .list-heading { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin: 20px 1px 12px; color: #d4ddd6; font-size: 11px; font-weight: 600; }
 .live-note { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 9px; font-weight: 400; }
 .live-note i { width: 5px; height: 5px; }

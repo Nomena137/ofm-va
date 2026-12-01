@@ -43,3 +43,7 @@ https://nomena137.github.io/ofm-va/
 ```
 
 GitHub Pages ne nécessite pas de serveur applicatif. Les fonctions de connexion et les données nécessitent toutefois le projet Supabase configuré ci-dessus. Les nouvelles offres et l'activité de la communauté restent vides tant que de vraies données n'ont pas été ajoutées.
+
+### Icônes de marques
+
+Les logos locaux dans [`assets/brands`](./assets/brands) évitent une dépendance à un CDN à l'affichage. Les icônes de réseaux sociaux viennent de [Simple Icons](https://simpleicons.org/) (CC0), le logo LinkedIn de [Bootstrap Icons](https://icons.getbootstrap.com/) (licence MIT incluse) et le logo Google de FirebaseUI (licence Apache 2.0 incluse). Les marques et logos restent la propriété de leurs détenteurs respectifs.

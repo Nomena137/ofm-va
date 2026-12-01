@@ -16,9 +16,11 @@ Dans **Project Settings → API**, vérifiez les valeurs `SUPABASE_URL` et `SUPA
 
 Le compte correspondant à cette adresse reçoit le rôle administrateur. Les autres comptes peuvent consulter les offres, modifier leur propre profil, envoyer des demandes d'amitié et discuter selon les règles définies dans le schéma.
 
-### 3. E-mail avec code de vérification
+### 3. E-mail de confirmation
 
-Dans **Authentication → Providers → Email**, activez l'inscription et la confirmation de l'adresse e-mail. Dans **Authentication → Email Templates → Confirm signup**, utilisez le jeton `{{ .Token }}` dans le message afin que Supabase envoie un code à 6 chiffres, et non uniquement un lien de confirmation. Le formulaire vérifie ce code avant d'ouvrir l'espace membre.
+Dans **Authentication → Providers → Email**, activez l'inscription et la confirmation de l'adresse e-mail. Dans **Authentication → Email Templates → Confirm signup**, conservez ou utilisez `{{ .ConfirmationURL }}` pour envoyer un lien de confirmation. Le lien renvoie vers `dashboard.html` après activation; cette URL doit figurer dans **Authentication → URL Configuration → Redirect URLs**. Le code `{{ .Token }}` envoie un code à la place du lien et n'est pas utilisé par le site.
+
+Le SMTP par défaut de Supabase est réservé aux adresses de l'équipe du projet et soumis à une limite d'envoi basse. Pour accepter les inscriptions d'autres adresses, configurez un SMTP personnalisé dans **Authentication → SMTP Settings**. Consultez le [guide SMTP de Supabase](https://supabase.com/docs/guides/auth/auth-smtp). N'enregistrez jamais les identifiants SMTP dans ce dépôt.
 
 ### 4. Connexion Google et Discord
 

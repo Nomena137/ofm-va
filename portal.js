@@ -843,6 +843,7 @@ async function start() {
     return;
   }
 
+  sessionStorage.removeItem("ofm-va-pending-signup-email");
   currentUser = data.session.user;
   const { data: profile, error: profileError } = await supabase
     .from("profiles")

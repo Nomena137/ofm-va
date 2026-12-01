@@ -287,7 +287,7 @@ a { color: inherit; }
 .form-message { margin: 0 0 13px; }
 .form-message.is-error, .page-status.is-error { border-color: #69423d; background: #2a1917; color: #ffb1a3; }
 .auth-footnote { margin: 15px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
-.verification-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin-top: 15px; }
+.confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 15px; }
 .text-button { padding: 2px 0; border: 0; background: none; color: #c0d8ae; font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }
 .text-button:hover { color: var(--accent); }
 .auth-legal { width: min(100%, 470px); margin: 19px 0 0; color: var(--quiet); font-size: 10px; text-align: center; }

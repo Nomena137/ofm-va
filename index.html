@@ -15,7 +15,7 @@
       THESIS: Make curated work opportunities and a VA community feel like one useful workspace, not a generic login template.
       OWN-WORLD: Original graphite console surfaces, clear green action states, quiet borders, compact system typography, and a text-only OFM VA wordmark.
       STORY: VAs sign in to find filtered social-network offers and connect; the owner alone publishes offers.
-      FIRST VIEWPORT: A concise product explanation sits left of the account flow; the right panel holds sign-in, email signup, OAuth, or the verification code.
+      FIRST VIEWPORT: A concise product explanation sits left of the account flow; the right panel holds sign-in, email signup, OAuth, or link-confirmation guidance.
       FORM: Operate; a user-pinned Supabase-inspired dark product interface, with original composition and no borrowed Supabase branding.
     -->
     <main class="auth-shell">
@@ -115,30 +115,23 @@
                 <span aria-hidden="true">↗</span>
               </button>
             </form>
-            <p class="auth-footnote">En créant un compte, vous acceptez de recevoir un code de vérification à votre adresse e-mail.</p>
+            <p class="auth-footnote">En créant un compte, vous recevrez un lien de confirmation par e-mail.</p>
           </div>
 
-          <div id="verification-panel" hidden>
+          <div id="confirmation-panel" hidden>
             <div class="auth-heading">
-              <h2>Vérifiez votre e-mail</h2>
-              <p id="verification-copy">Saisissez le code à 6 chiffres envoyé à votre adresse e-mail.</p>
+              <h2>Confirmez votre e-mail</h2>
+              <p id="confirmation-copy">Ouvrez le lien reçu par e-mail pour activer votre compte.</p>
             </div>
-            <form id="verification-form">
-              <div class="field">
-                <label for="verification-code">Code de vérification</label>
-                <input id="verification-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required>
-              </div>
-              <p id="verification-message" class="form-message" role="status" aria-live="polite" hidden></p>
-              <button class="submit-button" id="verify-button" type="submit">
-                <span>Activer mon compte</span>
-                <span aria-hidden="true">↗</span>
-              </button>
-            </form>
-            <div class="verification-actions">
-              <button class="text-button" id="resend-code" type="button">Renvoyer le code</button>
+            <p id="confirmation-message" class="form-message" role="status" aria-live="polite" hidden></p>
+            <button class="submit-button" id="resend-link" type="button">
+              <span>Renvoyer le lien</span>
+              <span aria-hidden="true">↗</span>
+            </button>
+            <div class="confirmation-actions">
               <button class="text-button" id="change-email" type="button">Changer d’adresse</button>
             </div>
-            <p class="auth-footnote">Le code expire après un délai défini dans les paramètres d’authentification.</p>
+            <p class="auth-footnote">Après confirmation, vous serez redirigé vers votre espace OFM VA.</p>
           </div>
         </div>
         <p class="auth-legal">OFM VA <span>·</span> Votre compte, vos échanges, vos opportunités.</p>

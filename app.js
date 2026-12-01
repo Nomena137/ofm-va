@@ -220,7 +220,7 @@ async function verifySignupCode(event) {
     const { error } = await supabase.auth.verifyOtp({
       email: pendingConfirmationEmail,
       token,
-      type: "signup",
+      type: "email",
     });
     if (error) throw error;
 

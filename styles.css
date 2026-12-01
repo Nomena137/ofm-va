@@ -289,6 +289,13 @@ a { color: inherit; }
 .form-message, .page-status { padding: 10px 12px; border: 1px solid #37533b; border-radius: 7px; background: #15241a; color: #d4efbc; font-size: 11px; line-height: 1.55; }
 .form-message { margin: 0 0 13px; }
 .form-message.is-error, .page-status.is-error { border-color: #69423d; background: #2a1917; color: #ffb1a3; }
+.verification-code-fieldset { min-width: 0; margin: 0 0 16px; padding: 0; border: 0; }
+.verification-code-fieldset legend { margin-bottom: 8px; color: #d7dfd9; font-size: 11px; font-weight: 600; }
+.verification-code-inputs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.verification-code-inputs input { width: 100%; min-width: 0; height: 54px; padding: 0; border: 1px solid #303a33; border-radius: 8px; outline: 0; background: #0d120f; color: var(--text); font-family: Manrope, "DM Sans", sans-serif; font-size: 21px; font-weight: 700; text-align: center; caret-color: var(--accent); transition: border-color .15s ease, background .15s ease, box-shadow .15s ease; }
+.verification-code-inputs input:focus { border-color: #8eb867; background: #111913; box-shadow: 0 0 0 3px rgba(183, 242, 122, .12); }
+.verification-code-inputs input:disabled { opacity: .6; }
+.verification-code-fieldset + .submit-button { margin-top: 0; }
 .auth-footnote { margin: 15px 0 0; color: var(--muted); font-size: 10px; line-height: 1.6; }
 .confirmation-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 15px; }
 .text-button { padding: 2px 0; border: 0; background: none; color: #c0d8ae; font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }

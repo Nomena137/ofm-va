@@ -15,7 +15,7 @@
       THESIS: Make curated work opportunities and a VA community feel like one useful workspace, not a generic login template.
       OWN-WORLD: Original graphite console surfaces, clear green action states, quiet borders, compact system typography, and a text-only OFM VA wordmark.
       STORY: VAs sign in to find filtered social-network offers and connect; the owner alone publishes offers.
-      FIRST VIEWPORT: A concise product explanation sits left of the account flow; the right panel holds sign-in, email signup, OAuth, or link-confirmation guidance.
+      FIRST VIEWPORT: A concise product explanation sits left of the account flow; the right panel holds sign-in, email signup, OAuth, or six-digit confirmation guidance.
       FORM: Operate; a user-pinned Supabase-inspired dark product interface, with original composition and no borrowed Supabase branding.
     -->
     <main class="auth-shell">
@@ -115,20 +115,34 @@
                 <span aria-hidden="true">↗</span>
               </button>
             </form>
-            <p class="auth-footnote">En créant un compte, vous recevrez un lien de confirmation par e-mail.</p>
+            <p class="auth-footnote">En créant un compte, vous recevrez un code de confirmation à 6 chiffres par e-mail.</p>
           </div>
 
           <div id="confirmation-panel" hidden>
             <div class="auth-heading">
               <h2>Confirmez votre e-mail</h2>
-              <p id="confirmation-copy">Ouvrez le lien reçu par e-mail pour activer votre compte.</p>
+              <p id="confirmation-copy">Saisissez le code à 6 chiffres reçu par e-mail pour activer votre compte.</p>
             </div>
             <p id="confirmation-message" class="form-message" role="status" aria-live="polite" hidden></p>
-            <button class="submit-button" id="resend-link" type="button">
-              <span>Renvoyer le lien</span>
-              <span aria-hidden="true">↗</span>
-            </button>
+            <form id="verification-form">
+              <fieldset class="verification-code-fieldset">
+                <legend>Code à 6 chiffres</legend>
+                <div class="verification-code-inputs">
+                  <input id="verification-digit-1" data-otp-digit type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{1,6}" aria-label="Chiffre 1 sur 6" required>
+                  <input id="verification-digit-2" data-otp-digit type="text" inputmode="numeric" autocomplete="off" maxlength="1" pattern="[0-9]" aria-label="Chiffre 2 sur 6" required>
+                  <input id="verification-digit-3" data-otp-digit type="text" inputmode="numeric" autocomplete="off" maxlength="1" pattern="[0-9]" aria-label="Chiffre 3 sur 6" required>
+                  <input id="verification-digit-4" data-otp-digit type="text" inputmode="numeric" autocomplete="off" maxlength="1" pattern="[0-9]" aria-label="Chiffre 4 sur 6" required>
+                  <input id="verification-digit-5" data-otp-digit type="text" inputmode="numeric" autocomplete="off" maxlength="1" pattern="[0-9]" aria-label="Chiffre 5 sur 6" required>
+                  <input id="verification-digit-6" data-otp-digit type="text" inputmode="numeric" autocomplete="off" maxlength="1" pattern="[0-9]" aria-label="Chiffre 6 sur 6" required>
+                </div>
+              </fieldset>
+              <button class="submit-button" id="verify-code" type="submit">
+                <span id="verify-code-label">Confirmer le code</span>
+                <span aria-hidden="true">↗</span>
+              </button>
+            </form>
             <div class="confirmation-actions">
+              <button class="text-button" id="resend-code" type="button">Renvoyer le code</button>
               <button class="text-button" id="change-email" type="button">Changer d’adresse</button>
             </div>
             <p class="auth-footnote">Après confirmation, vous serez redirigé vers votre espace OFM VA.</p>

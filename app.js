@@ -14,6 +14,10 @@ const passwordStrengthMeter = document.querySelector("#password-strength-meter")
 const passwordStrengthSegments = [...document.querySelectorAll(".strength-segment")];
 const authPanel = document.querySelector("#auth-panel");
 const confirmationPanel = document.querySelector("#confirmation-panel");
+const verificationForm = document.querySelector("#verification-form");
+const verificationInputs = [...document.querySelectorAll("[data-otp-digit]")];
+const verifyCodeButton = document.querySelector("#verify-code");
+const verifyCodeLabel = document.querySelector("#verify-code-label");
 const formTitle = document.querySelector("#form-title");
 const formDescription = document.querySelector("#form-description");
 const submitButton = document.querySelector("#submit-button");
@@ -21,7 +25,7 @@ const submitLabel = document.querySelector("#submit-label");
 const formMessage = document.querySelector("#form-message");
 const confirmationCopy = document.querySelector("#confirmation-copy");
 const confirmationMessage = document.querySelector("#confirmation-message");
-const resendLinkButton = document.querySelector("#resend-link");
+const resendCodeButton = document.querySelector("#resend-code");
 const googleButton = document.querySelector("#google-button");
 const discordButton = document.querySelector("#discord-button");
 
@@ -81,6 +85,23 @@ function showMessage(element, message, isError = false) {
   element.hidden = false;
 }
 
+function clearVerificationCode() {
+  verificationInputs.forEach((input) => {
+    input.value = "";
+  });
+}
+
+function distributeVerificationCode(value, startIndex = 0) {
+  const digits = value.replace(/\D/g, "").slice(0, verificationInputs.length);
+  const firstIndex = digits.length === verificationInputs.length ? 0 : startIndex;
+  for (let index = firstIndex; index < verificationInputs.length; index += 1) {
+    verificationInputs[index].value = digits[index - firstIndex] ?? "";
+  }
+  if (digits.length > 0) {
+    verificationInputs[Math.min(firstIndex + digits.length - 1, verificationInputs.length - 1)].focus();
+  }
+}
+
 function setMode(nextMode) {
   mode = nextMode;
   const isSignup = mode === "signup";
@@ -112,13 +133,15 @@ function showConfirmation(email) {
   sessionStorage.setItem(pendingEmailKey, email);
   authPanel.hidden = true;
   confirmationPanel.hidden = false;
-  confirmationCopy.textContent = `Nous avons envoyé un lien de confirmation à ${email}. Ouvrez-le pour activer votre compte.`;
+  confirmationCopy.textContent = `Nous avons envoyé un code à 6 chiffres à ${email}. Saisissez-le pour activer votre compte.`;
   clearMessage(confirmationMessage);
+  verificationInputs[0].focus();
 }
 
 function showAuthForm() {
   confirmationPanel.hidden = true;
   authPanel.hidden = false;
+  clearVerificationCode();
   clearMessage(confirmationMessage);
 }
 
@@ -151,10 +174,7 @@ async function submitAuth(event) {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          data: { full_name: displayName },
-          emailRedirectTo: pageUrl("dashboard.html"),
-        },
+        options: { data: { full_name: displayName } },
       });
       if (error) throw error;
 
@@ -180,25 +200,66 @@ async function submitAuth(event) {
   }
 }
 
-async function resendConfirmationLink() {
+async function verifySignupCode(event) {
+  event.preventDefault();
+  clearMessage(confirmationMessage);
+
+  const token = verificationInputs.map((input) => input.value).join("");
+  if (!/^\d{6}$/.test(token)) {
+    showMessage(confirmationMessage, "Saisissez les six chiffres reçus par e-mail.", true);
+    return;
+  }
+  if (!isSupabaseConfigured()) {
+    showMessage(confirmationMessage, "La connexion à Supabase n'est pas configurée.", true);
+    return;
+  }
+
+  verifyCodeButton.disabled = true;
+  verifyCodeLabel.textContent = "Vérification…";
+  try {
+    const { error } = await supabase.auth.verifyOtp({
+      email: pendingConfirmationEmail,
+      token,
+      type: "email",
+    });
+    if (error) throw error;
+
+    sessionStorage.removeItem(pendingEmailKey);
+    pendingConfirmationEmail = "";
+    redirectToDashboard();
+  } catch (error) {
+    showMessage(confirmationMessage, error instanceof Error ? error.message : "Le code n'a pas pu être vérifié. Réessayez.", true);
+  } finally {
+    verifyCodeButton.disabled = false;
+    verifyCodeLabel.textContent = "Confirmer le code";
+  }
+}
+
+async function resendConfirmationCode() {
   if (!pendingConfirmationEmail) {
     showMessage(confirmationMessage, "Aucune inscription en attente. Recommencez votre inscription.", true);
     return;
   }
 
-  resendLinkButton.disabled = true;
+  if (!isSupabaseConfigured()) {
+    showMessage(confirmationMessage, "La connexion à Supabase n'est pas configurée.", true);
+    return;
+  }
+
+  resendCodeButton.disabled = true;
   try {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: pendingConfirmationEmail,
-      options: { emailRedirectTo: pageUrl("dashboard.html") },
     });
     if (error) throw error;
-    showMessage(confirmationMessage, `Un nouveau lien a été envoyé à ${pendingConfirmationEmail}.`);
+    clearVerificationCode();
+    verificationInputs[0].focus();
+    showMessage(confirmationMessage, `Un nouveau code a été envoyé à ${pendingConfirmationEmail}.`);
   } catch (error) {
-    showMessage(confirmationMessage, error instanceof Error ? error.message : "Impossible de renvoyer le lien pour le moment.", true);
+    showMessage(confirmationMessage, error instanceof Error ? error.message : "Impossible de renvoyer le code pour le moment.", true);
   } finally {
-    resendLinkButton.disabled = false;
+    resendCodeButton.disabled = false;
   }
 }
 
@@ -226,7 +287,36 @@ loginTab.addEventListener("click", () => setMode("login"));
 signupTab.addEventListener("click", () => setMode("signup"));
 passwordInput.addEventListener("input", updatePasswordStrength);
 form.addEventListener("submit", submitAuth);
-resendLinkButton.addEventListener("click", resendConfirmationLink);
+verificationForm.addEventListener("submit", verifySignupCode);
+resendCodeButton.addEventListener("click", resendConfirmationCode);
+verificationInputs.forEach((input, index) => {
+  input.addEventListener("input", (event) => {
+    const digits = event.currentTarget.value.replace(/\D/g, "");
+    if (digits.length > 1) {
+      distributeVerificationCode(digits, index);
+      return;
+    }
+    event.currentTarget.value = digits;
+    if (digits && index < verificationInputs.length - 1) {
+      verificationInputs[index + 1].focus();
+    }
+  });
+  input.addEventListener("paste", (event) => {
+    const pasted = event.clipboardData?.getData("text") ?? "";
+    if (!/\d/.test(pasted)) return;
+    event.preventDefault();
+    distributeVerificationCode(pasted, index);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Backspace" && !input.value && index > 0) {
+      verificationInputs[index - 1].focus();
+    } else if (event.key === "ArrowLeft" && index > 0) {
+      verificationInputs[index - 1].focus();
+    } else if (event.key === "ArrowRight" && index < verificationInputs.length - 1) {
+      verificationInputs[index + 1].focus();
+    }
+  });
+});
 googleButton.addEventListener("click", () => signInWithProvider("google", googleButton));
 discordButton.addEventListener("click", () => signInWithProvider("discord", discordButton));
 

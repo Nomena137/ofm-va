@@ -18,7 +18,13 @@ Le compte correspondant à cette adresse reçoit le rôle administrateur. Les au
 
 ### 3. E-mail de confirmation
 
-Dans **Authentication → Providers → Email**, activez l'inscription et la confirmation de l'adresse e-mail. Dans **Authentication → Email Templates → Confirm signup**, conservez ou utilisez `{{ .ConfirmationURL }}` pour envoyer un lien de confirmation. Le lien renvoie vers `dashboard.html` après activation; cette URL doit figurer dans **Authentication → URL Configuration → Redirect URLs**. Le code `{{ .Token }}` envoie un code à la place du lien et n'est pas utilisé par le site.
+Dans **Authentication → Providers → Email**, activez l'inscription et la confirmation de l'adresse e-mail. Dans **Authentication → Email Templates → Confirm signup**, utilisez `{{ .Token }}` dans le message pour envoyer le code à 6 chiffres demandé par le site (et non `{{ .ConfirmationURL }}`). Après validation, l'application crée la session et redirige vers le tableau de bord. La limite d'envoi et la durée de validité du code restent celles définies dans Supabase.
+
+Le modèle peut afficher le code ainsi :
+
+```html
+<p>Votre code de confirmation OFM VA : <strong>{{ .Token }}</strong></p>
+```
 
 Le SMTP par défaut de Supabase est réservé aux adresses de l'équipe du projet et soumis à une limite d'envoi basse. Pour accepter les inscriptions d'autres adresses, configurez un SMTP personnalisé dans **Authentication → SMTP Settings**. Consultez le [guide SMTP de Supabase](https://supabase.com/docs/guides/auth/auth-smtp). N'enregistrez jamais les identifiants SMTP dans ce dépôt.
 

@@ -546,8 +546,8 @@ create policy messages_read_visible
         select 1 from public.friendships f
         where f.status = 'accepted'
           and (
-            (f.user_a = (select auth.uid()) and f.user_b = recipient_id)
-            or (f.user_b = (select auth.uid()) and f.user_a = recipient_id)
+            (f.user_a = sender_id and f.user_b = recipient_id)
+            or (f.user_a = recipient_id and f.user_b = sender_id)
           )
       )
     )

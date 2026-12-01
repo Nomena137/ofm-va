@@ -20,6 +20,8 @@ Les photos de profil et le logo du site sont publics pour apparaître dans l'esp
 
 Dans les discussions, les membres peuvent envoyer une photo JPG, PNG, WebP ou AVIF de 5 Mo maximum, modifier le texte de leurs messages et supprimer leurs propres messages. Les photos de discussion utilisent un stockage privé : seules les personnes pouvant lire le message peuvent afficher sa photo.
 
+Pour réparer la réception des messages privés sur un projet déjà configuré, exécutez [`supabase-fix-private-message-read-policy.sql`](./supabase-fix-private-message-read-policy.sql) dans **SQL Editor**. La politique de lecture doit vérifier que l'expéditeur et le destinataire sont amis; le correctif autorise chaque participant à lire le fil tout en préservant cette restriction. Le déploiement GitHub Pages seul ne modifie pas les règles de la base Supabase.
+
 Les descriptions d'offres sont affichées en entier. Chaque offre peut être associée à un maximum de trois réseaux sociaux ou postes, dont « Chatteur ». Le compteur affiche les membres connectés uniques qui ont vu la carte de l'offre; un même membre n'est compté qu'une fois par offre.
 
 ### 3. E-mail de confirmation

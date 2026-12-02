@@ -208,6 +208,7 @@ let refreshTimer = null;
 let messageRequestPending = false;
 let messageSendPending = false;
 let editingMessageId = null;
+let confirmingDeleteMessageId = null;
 let messageImagePreviewUrl = "";
 const messageImageUrls = new Map();
 let notificationRequestPending = false;
@@ -1056,7 +1057,7 @@ async function searchMembers(event) {
 }
 
 function openPrivateChat(friendId) {
-  if (messageSendPending || editingMessageId) return;
+  if (messageSendPending || editingMessageId || confirmingDeleteMessageId) return;
   selectedFriendId = friendId;
   setChatMode("private");
   root.querySelector("#chat-title").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1094,7 +1095,7 @@ function updateChatHeading() {
 }
 
 function setChatMode(nextMode) {
-  if (messageSendPending || editingMessageId) return;
+  if (messageSendPending || editingMessageId || confirmingDeleteMessageId) return;
   chatMode = nextMode;
   syncConversationSelection();
   updateChatHeading();
@@ -1191,7 +1192,7 @@ async function pollIncomingMessages(isInitial = false) {
 }
 
 async function loadMessages() {
-  if (messageRequestPending || editingMessageId) return;
+  if (messageRequestPending || editingMessageId || confirmingDeleteMessageId) return;
   if (chatMode === "private" && !selectedFriendId) {
     const list = root.querySelector("#message-list");
     list.replaceChildren(element("p", "empty-chat", "Choisissez un ami pour ouvrir une discussion privée."));
@@ -1312,7 +1313,7 @@ async function renderMessages(messages) {
       edit.addEventListener("click", () => beginMessageEdit(message, bubble, meta));
       const remove = element("button", "message-action is-destructive", "Supprimer");
       remove.type = "button";
-      remove.addEventListener("click", () => deleteMessage(message));
+      remove.addEventListener("click", () => beginMessageDelete(message, bubble, actions));
       actions.append(edit, remove);
       meta.append(actions);
     }
@@ -1385,6 +1386,51 @@ function beginMessageEdit(message, bubble, meta) {
   input.focus();
 }
 
+function beginMessageDelete(message, bubble, actions) {
+  if (confirmingDeleteMessageId || editingMessageId) return;
+  confirmingDeleteMessageId = message.id;
+  setChatNavigationDisabled(true);
+  const meta = actions.parentElement;
+
+  const confirmation = element("div", "message-delete-confirmation");
+  confirmation.setAttribute("role", "group");
+  confirmation.setAttribute("aria-label", "Confirmer la suppression du message");
+  confirmation.append(element("p", "message-delete-prompt", "Supprimer définitivement ce message ?"));
+
+  const controls = element("div", "message-edit-actions");
+  const cancel = element("button", "message-action", "Annuler");
+  cancel.type = "button";
+  cancel.addEventListener("click", () => {
+    confirmingDeleteMessageId = null;
+    confirmation.remove();
+    meta.append(actions);
+    setChatNavigationDisabled(false);
+    actions.querySelector(".is-destructive")?.focus();
+  });
+
+  const confirm = element("button", "message-action is-destructive", "Supprimer");
+  confirm.type = "button";
+  confirm.addEventListener("click", async () => {
+    if (confirm.disabled) return;
+    confirm.disabled = true;
+    cancel.disabled = true;
+    confirm.textContent = "Suppression…";
+    try {
+      await deleteMessage(message);
+    } finally {
+      confirmingDeleteMessageId = null;
+      setChatNavigationDisabled(false);
+      await loadMessages();
+    }
+  });
+
+  controls.append(cancel, confirm);
+  confirmation.append(controls);
+  actions.remove();
+  bubble.append(confirmation);
+  cancel.focus();
+}
+
 async function removeChatImage(path) {
   try {
     const { error } = await supabase.storage.from(chatMediaBucket).remove([path]);
@@ -1395,7 +1441,6 @@ async function removeChatImage(path) {
 }
 
 async function deleteMessage(message) {
-  if (!window.confirm("Supprimer définitivement ce message ?")) return;
   let result;
   try {
     result = await supabase

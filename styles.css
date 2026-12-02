@@ -542,6 +542,11 @@ a { color: inherit; }
 .message-action.is-destructive { color: #ffb1a3; }
 .message-action.is-destructive:hover { color: #ffd3ca; }
 .message-action.is-primary { color: #8fc5ff; font-weight: 700; }
+.message-delete-confirmation { display: grid; gap: 7px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 154, 139, .25); }
+.message-delete-prompt { margin: 0; color: #ffd3ca; font-size: 10px; line-height: 1.5; }
+.message-delete-confirmation .message-edit-actions { flex-wrap: wrap; gap: 12px; }
+.message-delete-confirmation .message-action { min-height: 30px; }
+.message-delete-confirmation .message-action.is-destructive { font-weight: 700; }
 .message-edit-form { display: grid; gap: 8px; }
 .message-edit-input { width: 100%; min-height: 64px; resize: vertical; padding: 8px; border: 1px solid #36506b; border-radius: 6px; outline: 0; background: #0b121e; color: var(--text); font: inherit; font-size: 11px; line-height: 1.5; }
 .message-edit-input:focus { border-color: var(--accent); }

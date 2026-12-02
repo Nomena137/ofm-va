@@ -29,6 +29,8 @@ The community composer accepts image attachments with a local preview. Messages 
 
 The community uses a two-pane messaging layout: the public room and accepted contacts stay in a compact conversation list beside the active thread. Member discovery and friend requests remain available in the sidebar; narrow screens stack the contact list above the conversation. Keep the existing dark navy surfaces and blue accent.
 
+The admin area includes a live presence panel: active users seen during the last five minutes and a horizontal country breakdown refreshed every fifteen seconds. Only admins can read the aggregates. The country is estimated from the connection IP through the configured GeoIP provider; retain only the country and recent activity.
+
 ## Interaction
 
 Preserve the existing email/password flow, six-digit confirmation, Google and Discord sign-in, workspace navigation, and reduced-motion behavior. The dot grid stays still while very subtle blue ambient glows drift slowly behind it; disable this motion for users who prefer reduced motion. Blue consistently marks focus, selection, and primary action; red and amber continue to communicate errors and warnings. Keep profile presentation, location, and portfolio private; only the display name and profile photo appear in community lists.

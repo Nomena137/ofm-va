@@ -14,7 +14,21 @@ Dans **Project Settings → API**, vérifiez les valeurs `SUPABASE_URL` et `SUPA
 2. Dans l'éditeur Supabase uniquement, remplacez `your-admin-email@example.com` par l'adresse e-mail du propriétaire, puis exécutez le script.
 3. Ne remplacez pas l'adresse dans le fichier du dépôt : la liste des administrateurs doit rester privée. Le script crée les profils, les offres, les amitiés et les messages avec leurs règles RLS.
 
-Le compte correspondant à cette adresse reçoit le rôle administrateur. Les autres comptes peuvent consulter les offres, modifier leur propre profil, envoyer des demandes d'amitié et discuter selon les règles définies dans le schéma. Vous pouvez réexécuter le script après une mise à jour du site pour ajouter les nouvelles tables, règles de sécurité et le stockage des images.
+Le compte correspondant à cette adresse reçoit le rôle administrateur. Les autres comptes peuvent consulter les offres, modifier leur propre profil, envoyer des demandes d'amitié et discuter selon les règles définies dans le schéma.
+
+Pour un projet Supabase déjà configuré, exécutez [`supabase-usernames-and-login-analytics.sql`](./supabase-usernames-and-login-analytics.sql) dans **SQL Editor**. Il ajoute les noms d’utilisateur uniques, attribue un identifiant aux comptes existants et crée la table de présence, dont les lectures sont réservées aux administrateurs. Ne réexécutez pas le schéma complet avec l’adresse administrateur fictive si vous l’avez déjà remplacée dans Supabase.
+
+Déployez ensuite les fonctions Supabase depuis le dépôt, après avoir lié le projet avec la CLI Supabase :
+
+```sh
+supabase link --project-ref <project-ref>
+supabase functions deploy username-login
+supabase functions deploy record-login-presence
+```
+
+La clé `service_role` est utilisée uniquement par les fonctions côté serveur et ne doit jamais être ajoutée à `config.js` ou au site. Les nouveaux comptes choisissent un nom public unique de 3 à 24 caractères (`a-z`, chiffres, point ou tiret bas); les membres OAuth reçoivent un identifiant généré qu’ils peuvent modifier dans **Mon profil**. La connexion accepte l’adresse e-mail ou le nom d’utilisateur avec le même mot de passe.
+
+Le panneau d’administration affiche les membres vus au cours des cinq dernières minutes et leur répartition par pays; il s’actualise toutes les 15 secondes. Le navigateur envoie une présence toutes les minutes. La fonction transmet l’adresse IP au service GeoIP ipapi.co afin d’estimer le pays; OFM VA ne stocke ni l’adresse IP ni un historique de connexions, seulement le code pays, la dernière activité et la date de vérification du pays par compte. Ces données ne sont lisibles que par les administrateurs. La notice est aussi affichée dans le formulaire d’accès et les paramètres du compte.
 
 Les photos de profil et le logo du site sont publics pour apparaître dans l'espace membre. Seuls les administrateurs peuvent modifier le logo; chaque membre ne peut gérer que sa propre photo. La présentation, la localisation et le lien de portfolio sont stockés séparément et restent accessibles uniquement à leur propriétaire. Le script migre aussi les anciennes présentations vers cet espace privé.
 

@@ -1,0 +1,7 @@
+project_id = "ofm-va"
+
+[functions.username-login]
+verify_jwt = false
+
+[functions.record-login-presence]
+verify_jwt = true

@@ -65,6 +65,7 @@ const pageMarkup = {
     <section class="panel profile-panel">
       <div class="panel-heading"><div><h2>Votre profil</h2><p>Votre nom et votre photo sont visibles dans la communauté. Les autres informations restent privées.</p></div><span class="panel-icon">${iconMarkup("user")}</span></div>
       <form id="profile-form" class="stack-form">
+        <div class="field"><label for="profile-username">Nom d’utilisateur unique</label><input id="profile-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="24" pattern="[a-zA-Z0-9][a-zA-Z0-9._]{1,22}[a-zA-Z0-9]" aria-describedby="profile-username-hint" required><span class="field-hint" id="profile-username-hint">3 à 24 caractères : lettres, chiffres, point ou tiret bas.</span></div>
         <section class="profile-photo-section" aria-labelledby="profile-photo-title">
           <span class="user-avatar profile-avatar" id="profile-avatar" aria-hidden="true">VA</span>
           <div class="profile-photo-copy">
@@ -143,6 +144,7 @@ const pageMarkup = {
     <section class="panel settings-panel">
       <div class="panel-heading"><div><h2>Compte</h2><p>Vos identifiants sont gérés par Supabase Auth.</p></div><span class="panel-icon">${iconMarkup("shield-check")}</span></div>
       <div class="account-row"><span>Adresse e-mail</span><strong id="settings-email"></strong></div>
+      <p class="settings-privacy-note">Votre adresse IP est transmise à ipapi.co pour estimer le pays de connexion. OFM VA ne conserve pas l’adresse IP; le pays, la dernière activité et la date de vérification du pays sont accessibles uniquement à l’administration.</p>
       <form id="password-update-form" class="stack-form settings-form">
         <h3>Changer de mot de passe</h3>
         <div class="field"><label for="new-password">Nouveau mot de passe</label><input id="new-password" type="password" minlength="8" autocomplete="new-password" required></div>
@@ -179,6 +181,19 @@ const pageMarkup = {
         <div class="admin-offer-list" id="admin-offer-list"><p class="muted-copy">Chargement des offres…</p></div>
       </section>
     </section>
+    <section class="panel admin-analytics-panel" aria-labelledby="admin-analytics-title">
+      <div class="panel-heading">
+        <div><h2 id="admin-analytics-title">Présence des membres</h2><p>Connexions actives durant les 5 dernières minutes, actualisées toutes les 15 secondes.</p></div>
+        <button class="button button-subtle" id="refresh-admin-analytics" type="button">Actualiser</button>
+      </div>
+      <div class="admin-analytics-content">
+        <div class="admin-active-summary"><strong id="admin-active-user-count">—</strong><span>membres actifs</span></div>
+        <div class="admin-country-chart" id="admin-country-chart" aria-label="Membres actifs par pays"></div>
+        <p class="admin-analytics-updated" id="admin-analytics-updated">Chargement des données…</p>
+        <p class="page-status" id="admin-analytics-status" role="status" aria-live="polite" hidden></p>
+        <p class="page-status" id="admin-presence-status" role="status" aria-live="polite" hidden></p>
+      </div>
+    </section>
     <section class="panel admin-brand-panel">
       <div class="panel-heading"><div><h2>Logo du site</h2><p>Ajoutez ou remplacez le logo affiché dans l’espace membre et sur la page de connexion.</p></div><span class="panel-icon">${iconMarkup("info")}</span></div>
       <div class="admin-brand-content">
@@ -205,6 +220,10 @@ let currentPageStatus = null;
 let chatMode = "public";
 let selectedFriendId = "";
 let refreshTimer = null;
+let presenceTimer = null;
+let adminAnalyticsTimer = null;
+let adminAnalyticsRequestPending = false;
+let presenceErrorReported = false;
 let messageRequestPending = false;
 let messageSendPending = false;
 let editingMessageId = null;
@@ -702,6 +721,7 @@ async function initializeOffers() {
 
 async function initializeProfile() {
   const form = root.querySelector("#profile-form");
+  const usernameInput = root.querySelector("#profile-username");
   const nameInput = root.querySelector("#profile-name");
   const aboutInput = root.querySelector("#profile-about");
   const locationInput = root.querySelector("#profile-location");
@@ -714,6 +734,7 @@ async function initializeProfile() {
   let removeAvatar = false;
   let previewUrl = "";
 
+  usernameInput.value = currentProfile.username ?? "";
   nameInput.value = currentProfile.display_name ?? "";
   showAvatar(avatarPreview, currentProfile.avatar_path, currentProfile.display_name || currentUser.email || "");
   removeAvatarButton.hidden = !currentProfile.avatar_path;
@@ -771,10 +792,16 @@ async function initializeProfile() {
     event.preventDefault();
     setStatus(status, "");
     const displayName = nameInput.value.trim();
+    const username = usernameInput.value.trim().toLowerCase();
     if (!displayName) {
       setStatus(status, "Saisissez un nom affiché pour votre profil.", true);
       return;
     }
+    if (!/^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$/.test(username)) {
+      setStatus(status, "Le nom d’utilisateur doit contenir 3 à 24 lettres minuscules, chiffres, points ou tirets bas; il doit commencer et finir par une lettre ou un chiffre.", true);
+      return;
+    }
+    usernameInput.value = username;
     const websiteUrl = websiteInput.value.trim() ? safeHttpUrl(websiteInput.value.trim()) : "";
     if (websiteInput.value.trim() && !websiteUrl) {
       setStatus(status, "Saisissez un lien de site commençant par http:// ou https://.", true);
@@ -804,9 +831,9 @@ async function initializeProfile() {
 
     const { data, error } = await supabase
       .from("profiles")
-      .update({ display_name: displayName, avatar_path: nextAvatarPath })
+      .update({ username, display_name: displayName, avatar_path: nextAvatarPath })
       .eq("id", currentUser.id)
-      .select("id,display_name,avatar_path,role")
+      .select("id,username,display_name,avatar_path,role")
       .single();
 
     if (error) {
@@ -815,7 +842,9 @@ async function initializeProfile() {
         if (cleanupError) console.error("La photo temporaire n'a pas pu être supprimée :", cleanupError);
       }
       submit.disabled = false;
-      setStatus(status, `Le profil n'a pas été enregistré : ${error.message}`, true);
+      setStatus(status, error.code === "23505"
+        ? "Ce nom d’utilisateur est déjà utilisé. Choisissez-en un autre."
+        : `Le profil n'a pas été enregistré : ${error.message}`, true);
       return;
     }
 
@@ -875,6 +904,7 @@ function memberCard(member, friendship = null) {
   card.append(avatar);
   const copy = element("div", "member-copy");
   copy.append(element("strong", "", member.display_name || "Membre OFM VA"));
+  if (member.username) copy.append(element("small", "", `@${member.username}`));
   card.append(copy);
   const action = element("button", "small-action");
   action.type = "button";
@@ -916,7 +946,7 @@ async function loadFriendships() {
 
   const { data: profiles, error: profileError } = await supabase
     .from("profiles")
-    .select("id,display_name,avatar_path")
+    .select("id,username,display_name,avatar_path")
     .in("id", ids);
   if (profileError) throw profileError;
   profileById = new Map((profiles ?? []).map((profile) => [profile.id, profile]));
@@ -1039,7 +1069,7 @@ async function searchMembers(event) {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("id,display_name,avatar_path")
+    .select("id,username,display_name,avatar_path")
     .neq("id", currentUser.id)
     .ilike("display_name", `%${query}%`)
     .order("display_name")
@@ -1697,6 +1727,98 @@ async function initializeAdmin() {
   });
   await initializeSiteBranding();
   await loadAdminOffers();
+  await initializeAdminLoginAnalytics();
+}
+
+async function updateLoginPresence() {
+  try {
+    const { error } = await supabase.functions.invoke("record-login-presence", { body: {} });
+    if (error) throw error;
+    presenceErrorReported = false;
+    const presenceStatus = root.querySelector("#admin-presence-status");
+    if (presenceStatus) setStatus(presenceStatus, "");
+    return true;
+  } catch (error) {
+    const presenceStatus = root.querySelector("#admin-presence-status");
+    if (presenceStatus) {
+      setStatus(presenceStatus, "Le suivi de présence Supabase n’est pas opérationnel. Vérifiez le déploiement de la fonction record-login-presence.", true);
+    } else if (!presenceErrorReported) {
+      console.error("La présence de connexion n’a pas pu être enregistrée :", error instanceof Error ? error.message : "erreur réseau inconnue");
+    }
+    presenceErrorReported = true;
+    return false;
+  }
+}
+
+async function initializeLoginPresence() {
+  await updateLoginPresence();
+  presenceTimer = window.setInterval(() => {
+    void updateLoginPresence();
+  }, 60_000);
+  window.addEventListener("pagehide", () => window.clearInterval(presenceTimer), { once: true });
+}
+
+function countryName(countryCode) {
+  if (!countryCode) return "Pays indisponible";
+  try {
+    return new Intl.DisplayNames(["fr"], { type: "region" }).of(countryCode) || countryCode;
+  } catch {
+    return countryCode;
+  }
+}
+
+async function loadAdminLoginAnalytics() {
+  if (adminAnalyticsRequestPending) return;
+  adminAnalyticsRequestPending = true;
+  const count = root.querySelector("#admin-active-user-count");
+  const chart = root.querySelector("#admin-country-chart");
+  const updated = root.querySelector("#admin-analytics-updated");
+  const status = root.querySelector("#admin-analytics-status");
+  try {
+    const { data, error } = await supabase.rpc("admin_login_country_stats");
+    if (error) throw error;
+
+    setStatus(status, "");
+    const countries = (data ?? []).map(({ country_code: countryCode, active_users: activeUsers }) => ({
+      label: countryName(countryCode),
+      total: Number(activeUsers),
+    }));
+    const activeTotal = countries.reduce((total, country) => total + country.total, 0);
+    count.textContent = String(activeTotal);
+    chart.replaceChildren();
+    if (!countries.length) {
+      chart.append(element("p", "muted-copy", "Aucun membre actif pour le moment."));
+    } else {
+      countries
+        .sort((left, right) => right.total - left.total || left.label.localeCompare(right.label, "fr"))
+        .forEach(({ label, total }) => {
+          const row = element("div", "admin-country-row");
+          const name = element("strong", "admin-country-name", label);
+          const track = element("span", "admin-country-track");
+          const bar = element("span", "admin-country-bar");
+          bar.style.setProperty("--bar-scale", String(Math.max(0.04, total / activeTotal)));
+          track.append(bar);
+          row.append(name, track, element("span", "admin-country-count", String(total)));
+          chart.append(row);
+        });
+    }
+    updated.textContent = `Actualisé à ${new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date())}.`;
+  } catch (error) {
+    setStatus(status, `Impossible de charger les statistiques de présence : ${error instanceof Error ? error.message : "erreur réseau inconnue"}`, true);
+  } finally {
+    adminAnalyticsRequestPending = false;
+  }
+}
+
+async function initializeAdminLoginAnalytics() {
+  root.querySelector("#refresh-admin-analytics").addEventListener("click", () => {
+    void loadAdminLoginAnalytics();
+  });
+  await loadAdminLoginAnalytics();
+  adminAnalyticsTimer = window.setInterval(() => {
+    void loadAdminLoginAnalytics();
+  }, 15_000);
+  window.addEventListener("pagehide", () => window.clearInterval(adminAnalyticsTimer), { once: true });
 }
 
 async function loadAdminOffers() {
@@ -1787,7 +1909,7 @@ async function start() {
   currentUser = data.session.user;
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("id,display_name,avatar_path,role")
+    .select("id,username,display_name,avatar_path,role")
     .eq("id", currentUser.id)
     .maybeSingle();
   if (profileError || !profile) {
@@ -1801,6 +1923,7 @@ async function start() {
   }
 
   renderShell();
+  void initializeLoginPresence();
   if (page !== "admin") {
     const brandError = await loadSiteLogo(supabase, root);
     if (brandError) setStatus(currentPageStatus, `Impossible de charger le logo du site : ${brandError.message}`, true);

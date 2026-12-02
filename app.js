@@ -6,6 +6,11 @@ const loginTab = document.querySelector("#login-tab");
 const signupTab = document.querySelector("#signup-tab");
 const nameField = document.querySelector("#name-field");
 const fullNameInput = document.querySelector("#full-name");
+const usernameField = document.querySelector("#username-field");
+const usernameInput = document.querySelector("#username");
+const identifierField = document.querySelector("#identifier-field");
+const identifierInput = document.querySelector("#identifier");
+const emailField = document.querySelector("#email-field");
 const emailInput = document.querySelector("#email");
 const passwordInput = document.querySelector("#password");
 const passwordHint = document.querySelector("#password-hint");
@@ -108,6 +113,12 @@ function setMode(nextMode) {
   const isSignup = mode === "signup";
   nameField.hidden = !isSignup;
   fullNameInput.required = isSignup;
+  usernameField.hidden = !isSignup;
+  usernameInput.required = isSignup;
+  identifierField.hidden = isSignup;
+  identifierInput.required = !isSignup;
+  emailField.hidden = !isSignup;
+  emailInput.required = isSignup;
   passwordInput.autocomplete = isSignup ? "new-password" : "current-password";
   passwordHint.hidden = !isSignup;
   passwordStrength.hidden = !isSignup;
@@ -163,21 +174,32 @@ async function submitAuth(event) {
   submitLabel.textContent = "Veuillez patienter…";
 
   try {
-    const email = emailInput.value.trim();
     const password = passwordInput.value;
 
     if (mode === "signup") {
+      const email = emailInput.value.trim();
       const displayName = fullNameInput.value.trim();
+      const username = usernameInput.value.trim().toLowerCase();
       if (!displayName) {
         showMessage(formMessage, "Saisissez un nom affiché pour créer votre profil.", true);
         return;
       }
+      if (!/^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$/.test(username)) {
+        showMessage(formMessage, "Le nom d’utilisateur doit contenir 3 à 24 lettres minuscules, chiffres, points ou tirets bas; il doit commencer et finir par une lettre ou un chiffre.", true);
+        return;
+      }
+      usernameInput.value = username;
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { data: { full_name: displayName } },
+        options: { data: { full_name: displayName, username } },
       });
-      if (error) throw error;
+      if (error) {
+        if (error.code === "23505" || /profiles_username_unique_idx/i.test(error.message)) {
+          throw new Error("Ce nom d’utilisateur est déjà utilisé. Choisissez-en un autre.");
+        }
+        throw error;
+      }
 
       if (data.session) {
         sessionStorage.removeItem(pendingEmailKey);
@@ -190,8 +212,30 @@ async function submitAuth(event) {
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
+    const identifier = identifierInput.value.trim();
+    if (identifier.includes("@")) {
+      const { error } = await supabase.auth.signInWithPassword({ email: identifier, password });
+      if (error) throw error;
+    } else {
+      const { data, error } = await supabase.functions.invoke("username-login", {
+        body: { username: identifier.toLowerCase(), password },
+      });
+      if (error) {
+        const status = error.context instanceof Response ? error.context.status : 0;
+        if (status === 404) {
+          throw new Error("La connexion par nom d’utilisateur n’est pas encore activée. Déployez la fonction Supabase username-login.");
+        }
+        throw new Error("Nom d’utilisateur ou mot de passe incorrect.");
+      }
+      if (!data?.access_token || !data?.refresh_token) {
+        throw new Error("La connexion par nom d’utilisateur a renvoyé une réponse invalide.");
+      }
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
+      if (sessionError) throw sessionError;
+    }
     redirectToDashboard();
   } catch (error) {
     showMessage(formMessage, error instanceof Error ? error.message : "Connexion impossible. Réessayez.", true);
@@ -331,7 +375,12 @@ document.querySelector("#change-email").addEventListener("click", () => {
   showAuthForm();
   setMode("signup");
   emailInput.value = "";
+  usernameInput.value = "";
   emailInput.focus();
+});
+
+usernameInput.addEventListener("blur", () => {
+  usernameInput.value = usernameInput.value.trim().toLowerCase();
 });
 
 document.querySelector("#password-toggle").addEventListener("click", (event) => {

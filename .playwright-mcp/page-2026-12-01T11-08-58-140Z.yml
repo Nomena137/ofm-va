@@ -1,0 +1,65 @@
+- main [ref=f4e2]:
+  - region "Les bonnes opportunités ne sont jamais au même endroit." [ref=f4e3]:
+    - link "OFM VA, accueil" [ref=f4e4] [cursor=pointer]:
+      - /url: ./index.html
+      - generic [aria-hidden] [ref=f4e5]: O
+      - generic [ref=f4e6]: OFM VA
+    - generic [ref=f4e7]:
+      - generic [aria-hidden]:
+        - generic: ◎
+        - generic: ▶
+        - generic: in
+        - generic: VA
+      - heading "Les bonnes opportunités ne sont jamais au même endroit." [level=1] [ref=f4e8]
+      - paragraph [ref=f4e9]: Retrouvez les offres publiées par OFM VA, filtrez par réseau et échangez avec une communauté d'assistants virtuels.
+      - generic [ref=f4e10]:
+        - generic [ref=f4e11]:
+          - generic [ref=f4e12]: ✓
+          - text: Offres sélectionnées par l'administrateur
+        - generic [ref=f4e13]:
+          - generic [ref=f4e14]: ✓
+          - text: Profil et discussions dans un même espace
+    - paragraph [ref=f4e15]: Un espace construit pour les assistants virtuels.
+  - region "Accès à votre compte" [ref=f4e16]:
+    - generic [ref=f4e17]:
+      - generic [ref=f4e18]: Accès sécurisé
+      - generic [ref=f4e37]:
+        - generic [ref=f4e38]:
+          - heading "Créez votre compte" [level=2] [ref=f4e39]
+          - paragraph [ref=f4e40]: Un profil pour accéder aux offres et à la communauté.
+        - group "Type d'accès" [ref=f4e41]:
+          - button "Connexion" [ref=f4e42] [cursor=pointer]
+          - button "Créer un compte" [pressed] [ref=f4e43] [cursor=pointer]
+        - generic "Se connecter avec un fournisseur" [ref=f4e44]:
+          - button "Continuer avec Google" [ref=f4e45] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e46]: G
+          - button "Continuer avec Discord" [ref=f4e48] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e49]: D
+        - generic [ref=f4e51]: ou avec votre e-mail
+        - generic [ref=f4e53]:
+          - generic [ref=f4e54]:
+            - generic [ref=f4e55]: Nom affiché
+            - textbox "Nom affiché" [ref=f4e56]:
+              - /placeholder: Comment vous appeler ?
+          - generic [ref=f4e57]:
+            - generic [ref=f4e58]: Adresse e-mail
+            - textbox "Adresse e-mail" [active] [ref=f4e59]:
+              - /placeholder: vous@exemple.com
+          - generic [ref=f4e60]:
+            - generic [ref=f4e61]:
+              - generic [ref=f4e62]: Mot de passe
+              - generic [ref=f4e63]: 8 caractères minimum
+            - generic [ref=f4e64]:
+              - textbox "Mot de passe" [ref=f4e65]:
+                - /placeholder: ••••••••
+              - button "Afficher le mot de passe" [ref=f4e66] [cursor=pointer]: Afficher
+            - generic [ref=f4e67]:
+              - generic [ref=f4e68]:
+                - generic [ref=f4e69]: Force du mot de passe
+                - generic [ref=f4e70]: Saisissez un mot de passe
+              - meter "Force du mot de passe" [ref=f4e71]
+              - paragraph [ref=f4e77]: "Un mot de passe fort est recommandé : 12 caractères ou plus, avec majuscules, minuscules, un chiffre et un symbole."
+          - button "Créer mon compte" [ref=f4e78] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f4e80]: ↗
+        - paragraph [ref=f4e81]: En créant un compte, vous acceptez de recevoir un code de vérification à votre adresse e-mail.
+    - paragraph [ref=f4e36]: OFM VA · Votre compte, vos échanges, vos opportunités.

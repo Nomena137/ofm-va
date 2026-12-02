@@ -1,0 +1,37 @@
+- main [ref=f2e2]:
+  - region "Les bonnes opportunités ne sont jamais au même endroit." [ref=f2e3]:
+    - link "OFM VA, accueil" [ref=f2e4] [cursor=pointer]:
+      - /url: ./index.html
+      - generic [aria-hidden] [ref=f2e5]: O
+      - generic [ref=f2e6]: OFM VA
+    - generic [ref=f2e7]:
+      - heading "Les bonnes opportunités ne sont jamais au même endroit." [level=1] [ref=f2e8]
+      - paragraph [ref=f2e9]: Retrouvez les offres publiées par OFM VA, filtrez par réseau et échangez avec une communauté d'assistants virtuels.
+  - region "Accès à votre compte" [ref=f2e10]:
+    - generic [ref=f2e11]:
+      - generic [ref=f2e12]: Accès sécurisé
+      - generic [ref=f2e15]:
+        - generic [ref=f2e16]:
+          - heading "Connectez-vous à OFM VA" [level=2] [ref=f2e17]
+          - paragraph [ref=f2e18]: Retrouvez les offres et votre communauté.
+        - group "Type d'accès" [ref=f2e19]:
+          - button "Connexion" [pressed] [ref=f2e20] [cursor=pointer]
+          - button "Créer un compte" [ref=f2e21] [cursor=pointer]
+        - generic "Se connecter avec un fournisseur" [ref=f2e22]:
+          - button "Continuer avec Google" [ref=f2e23] [cursor=pointer]
+          - button "Continuer avec Discord" [ref=f2e26] [cursor=pointer]
+        - generic [ref=f2e29]: ou avec votre e-mail
+        - generic [ref=f2e32]:
+          - generic [ref=f2e33]:
+            - generic [ref=f2e34]: Adresse e-mail
+            - textbox "Adresse e-mail" [ref=f2e35]:
+              - /placeholder: vous@exemple.com
+          - generic [ref=f2e36]:
+            - generic [ref=f2e37]: Mot de passe
+            - generic [ref=f2e39]:
+              - textbox "Mot de passe" [ref=f2e40]:
+                - /placeholder: ••••••••
+              - button "Afficher le mot de passe" [ref=f2e41] [cursor=pointer]: Afficher
+          - button "Se connecter" [ref=f2e42] [cursor=pointer]
+        - paragraph [ref=f2e47]: En créant un compte, vous recevrez un code de confirmation à 6 chiffres par e-mail.
+    - paragraph [ref=f2e48]: OFM VA · Votre compte, vos échanges, vos opportunités.

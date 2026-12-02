@@ -1,0 +1,40 @@
+- main [ref=e2]:
+  - region "Les bonnes opportunités ne sont jamais au même endroit." [ref=e3]:
+    - link "OFM VA, accueil" [ref=e4] [cursor=pointer]:
+      - /url: ./index.html
+      - generic [aria-hidden] [ref=e5]: O
+      - generic [ref=e6]: OFM VA
+    - generic [ref=e7]:
+      - heading "Les bonnes opportunités ne sont jamais au même endroit." [level=1] [ref=e8]
+      - paragraph [ref=e9]: Retrouvez les offres publiées par OFM VA, filtrez par réseau et échangez avec une communauté d'assistants virtuels.
+  - region "Accès à votre compte" [ref=e10]:
+    - generic [ref=e11]:
+      - generic [ref=e12]: Accès sécurisé
+      - generic [ref=e15]:
+        - generic [ref=e16]:
+          - heading "Connectez-vous à OFM VA" [level=2] [ref=e17]
+          - paragraph [ref=e18]: Retrouvez les offres et votre communauté.
+        - group "Type d'accès" [ref=e19]:
+          - button "Connexion" [pressed] [ref=e20] [cursor=pointer]
+          - button "Créer un compte" [ref=e21] [cursor=pointer]
+        - generic "Se connecter avec un fournisseur" [ref=e22]:
+          - button "Continuer avec Google" [ref=e23] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e24]: G
+          - button "Continuer avec Discord" [ref=e26] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e27]: D
+        - generic [ref=e29]: ou avec votre e-mail
+        - generic [ref=e31]:
+          - generic [ref=e32]:
+            - generic [ref=e33]: Adresse e-mail
+            - textbox "Adresse e-mail" [ref=e34]:
+              - /placeholder: vous@exemple.com
+          - generic [ref=e35]:
+            - generic [ref=e36]: Mot de passe
+            - generic [ref=e38]:
+              - textbox "Mot de passe" [ref=e39]:
+                - /placeholder: ••••••••
+              - button "Afficher le mot de passe" [ref=e40] [cursor=pointer]: Afficher
+          - button "Se connecter" [ref=e41] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e43]: ↗
+        - paragraph [ref=e44]: En créant un compte, vous recevrez un lien de confirmation par e-mail.
+    - paragraph [ref=e45]: OFM VA · Votre compte, vos échanges, vos opportunités.

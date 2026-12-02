@@ -39,6 +39,25 @@ as $$
   ), 11) || '_' || left(replace(account_id::text, '-', ''), 12);
 $$;
 
+create or replace function public.ensure_profile_username()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.username is null
+     or new.username !~ '^[a-z0-9][a-z0-9._]{1,22}[a-z0-9]$' then
+    new.username := private.generated_username(new.display_name, new.id);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_ensure_username on public.profiles;
+create trigger profiles_ensure_username
+  before insert on public.profiles
+  for each row execute procedure public.ensure_profile_username();
+
 update public.profiles
 set username = private.generated_username(display_name, id)
 where username is null

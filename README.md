@@ -16,7 +16,7 @@ Dans **Project Settings → API**, vérifiez les valeurs `SUPABASE_URL` et `SUPA
 
 Le compte correspondant à cette adresse reçoit le rôle administrateur. Les autres comptes peuvent consulter les offres, modifier leur propre profil, envoyer des demandes d'amitié et discuter selon les règles définies dans le schéma.
 
-Pour un projet Supabase déjà configuré, exécutez [`supabase-usernames-and-login-analytics.sql`](./supabase-usernames-and-login-analytics.sql) dans **SQL Editor**. Il ajoute les noms d’utilisateur uniques, attribue un identifiant aux comptes existants et crée la table de présence, dont les lectures sont réservées aux administrateurs. Ne réexécutez pas le schéma complet avec l’adresse administrateur fictive si vous l’avez déjà remplacée dans Supabase.
+Pour un projet Supabase déjà configuré, exécutez [`supabase-usernames-and-login-analytics.sql`](./supabase-usernames-and-login-analytics.sql) en entier dans **SQL Editor**. Il ajoute les noms d’utilisateur uniques, attribue un identifiant aux comptes existants et protège la création des profils si un ancien trigger d'inscription ne fournit pas encore le nom d’utilisateur. Il crée aussi la table de présence, dont les lectures sont réservées aux administrateurs. Ne réexécutez pas le schéma complet avec l’adresse administrateur fictive si vous l’avez déjà remplacée dans Supabase.
 
 Déployez ensuite les fonctions Supabase depuis le dépôt, après avoir lié le projet avec la CLI Supabase :
 
